@@ -123,10 +123,13 @@ const SL = (() => {
           <div class="sl-card p-3 h-100">
             <h3 class="h6 fw-bold mb-1">各項指標</h3>
             <p class="small text-body-secondary mb-2">分數越高越好 (100 = 沒有這個問題)，點一下看說明</p>
+            ${data.norm ? `<p class="small text-body-secondary mb-2"><i class="bi bi-people"></i> 「贏過」是和<strong>${esc(data.norm.label)}</strong>比
+              (參考族群 ${data.norm.n.toLocaleString()} 人，FFHQ 臉部照片)${data.norm.group === "all" ? "；填寫年齡與性別可以和同齡同性別的人比" : ""}</p>` : ""}
             <div class="sl-ind-grid">${inds.map(i => `
               <button class="sl-ind-tile" data-key="${i.key}">
                 <div class="d-flex justify-content-between align-items-start"><span class="fw-bold">${esc(i.name)}${expBadge(i)}</span>${levelBadge(i)}</div>
                 <div class="num tabular">${Math.round(i.score)}</div>
+                ${i.percentile != null ? `<div class="small text-body-secondary">贏過 ${i.percentile}%</div>` : ""}
                 <div class="sl-bar"><div style="width:${i.score}%;background:${LEVEL_COLORS[i.level]}"></div></div>
               </button>`).join("")}</div>
           </div>
@@ -148,7 +151,7 @@ const SL = (() => {
             <div id="c-${i.key}" class="accordion-collapse collapse ${idx < 2 ? "show" : ""}">
               <div class="accordion-body sl-advice">
                 <div class="small text-body-secondary mb-2">
-                  ${i.percentile != null ? `同齡百分位：贏過 ${i.percentile}% 的同齡者 · ` : ""}
+                  ${i.percentile != null && data.norm ? `贏過 ${i.percentile}% 的${esc(data.norm.label)} · ` : ""}
                   ${i.count ? `偵測到 ${i.count} 處${i.count_split ? ` (${Object.entries(i.count_split).map(([k, v]) => `${k} ${v}`).join("、")})` : ""} · ` : ""}
                   ${i.worst_regions?.length ? `較明顯的位置：${i.worst_regions.map(r => REGIONS[r] || r).join("、")} · ` : ""}
                   ${i.source === "ai_seg" ? `<span class="sl-source-model"><i class="bi bi-stars"></i> AI 皺紋分割 (U-Net)：圖上標示的線由 AI 畫出</span>`

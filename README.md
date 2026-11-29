@@ -74,6 +74,7 @@ scripts/
   train_wrinkle_seg.py         U-Net 皺紋分割訓練與評分 (GPU)
   export_wrinkle_onnx.py       U-Net 轉成 ONNX 給網站用 → models/wrinkle_seg.onnx
   eval_wrinkle_score.py        皺紋分數準確度比較 (AI 分割 vs. 分數模型 vs. 基準線)
+  build_norms.py               族群常模：FFHQ + FFHQ-Aging 年齡 / 性別標籤 → models/norms.json
   migrate_sqlite.py            舊版 SQLite 資料轉移到 MongoDB
   train_cnn.py                 第二階段 CNN (資料多時再用)
 tests/test_app.py              端對端測試 (uv run pytest)
@@ -108,7 +109,8 @@ docs/                          架構圖 (draw.io) 與產生腳本
      → (網頁拍照流程) 正臉連拍 3 張合併 (services/analyzer.combine_burst)：每張各自分析，
         清晰度最高的一張 < 8 → 要求重拍；低於最清楚那張 60% 的不計分；每項指標取中位數，
         標示圖用分數最接近中位數的那張；計分照片之間差距 > 25 分 → 提醒重拍
-     → 同齡百分位 (同年齡 ±5 歲、至少 10 筆)
+     → 族群常模 (services/analyzer._percentiles，models/norms.json)：和同年齡、同性別的 FFHQ 參考族群比，
+        「贏過 X% 的人」；依序找樣本數 ≥ 30 的最細分組：年齡 + 性別 → 年齡 → 性別 → 所有人
      → 報告 + 建議 (analysis/knowledge.py)
 ```
 
@@ -150,6 +152,21 @@ docs/                          架構圖 (draw.io) 與產生腳本
 
 顏色類指標都有幫助，看形狀的皺紋、毛孔反而變差，所以這兩項不使用色素特徵 (`trainer.FEATURE_EXCLUDE`)。
 限制：陰影處的環境光偏藍，和黑色素方向重疊，黑色素圖仍會殘留部分陰影；血紅素圖則相當乾淨。
+
+### 族群常模：和同年齡、同性別的人比
+
+VISIA 會和同性別、同年齡、同膚色的臨床資料庫比，給「百分位」。這裡用 FFHQ 臉部照片當參考族群 (`scripts/build_norms.py`)：
+
+- 年齡層、性別來自 FFHQ-Aging 的標籤 (CC BY-NC-SA 4.0)，年齡、性別各自信心 ≥ 0.8 才用在該條件的分組
+- 49,800 張跑完整分析 (和網站相同)，排除左右轉 > 20°、戴墨鏡、偵測不到臉，使用 **40,088 張**；
+  年齡層 × 性別共 33 組 (每組至少 30 張)，每組存各指標嚴重度的百分位表
+- 報告依序找樣本數夠的最細分組：年齡 + 性別 → 年齡 → 性別 → 所有人，並註明「和誰比」
+- 合理性：皺紋中位數 20–29 歲女性 15.5 → 70 歲以上 78.7、紋理 15.2 → 60.8，隨年齡上升
+- **不分膚色**：沒校準的照片量 ITA° 受曝光影響太大 (暖光室內的淺膚色會量成「深」)，分錯組就比錯對象；
+  ITA° 仍會計算並記錄 (`quality.skin_tone`)，之後有可靠的量法再加
+
+演算法、校準曲線或校正模型改了以後，嚴重度會變，要重跑 `uv run python scripts/build_norms.py datasets/ffhq_images1024 --recompute`
+(49,800 張約 2.5 小時，16 核心)。
 
 ### 皺紋分割 (U-Net，RTX 5090)
 

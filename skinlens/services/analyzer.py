@@ -8,7 +8,7 @@ import numpy as np
 import json
 from datetime import datetime
 from pathlib import Path
-from ..config import UPLOAD_DIR, PROC_DIR, HISTORY_DIR, MIN_PEERS, CONSENT_SAVE_DIR, BASE_DIR
+from ..config import UPLOAD_DIR, PROC_DIR, HISTORY_DIR, CONSENT_SAVE_DIR, BASE_DIR
 from ..db import subjects, images, analyses, now
 from ..analysis.preprocess import load_image, preprocess, apply_color, device_model
 from ..analysis import color
@@ -100,6 +100,7 @@ def extract(data: bytes, lighting="standard", frames=None, device=None, frame_pp
     pp["quality"]["device"] = device_model(data) or device
     if frames:
         _session_color(pp, frames, frame_pps)
+    pp["quality"]["skin_tone"] = color.skin_tone(pp)     # ITA° 膚色 (只記錄，之後用手機實拍驗證)
     results = analyze_all(pp, lighting)
     feats = feature_vector(results, pp)
     shine = feats.get("specular.ratio", 0.0)
@@ -176,17 +177,67 @@ def combine_burst(shots, numbers=None, total=None):
     return data, pp, results, feats
 
 
-def _percentiles(results, age, lighting):
-    """VISIA 的做法：跟同年齡層 (±5 歲) 的人比，回傳「你比多少 % 的人好」。"""
-    if age is None:
-        return {}
-    rows = list(analyses.find({"lighting": lighting, "age": {"$gte": age - 5, "$lte": age + 5}}, {"results": 1}))
-    out = {}
-    for k, r in results.items():
-        vals = [row["results"][k]["severity"] for row in rows if k in row.get("results", {})]
-        if len(vals) >= MIN_PEERS:
-            out[k] = round(100 * float(np.mean(np.array(vals) >= r["severity"])), 0)
-    return out
+# 族群常模 (scripts/build_norms.py)：FFHQ 參考族群依 FFHQ-Aging 的年齡層、性別分組的嚴重度百分位表
+NORMS_FILE = BASE_DIR / "models" / "norms.json"
+_norms = {"mtime": None, "data": None}
+AGE_GROUPS = [(2, "0-2"), (6, "3-6"), (9, "7-9"), (14, "10-14"), (19, "15-19"), (29, "20-29"), (39, "30-39"),
+              (49, "40-49"), (69, "50-69"), (200, "70-120")]
+GENDER_KEY = {"F": "female", "M": "male"}
+
+
+def _load_norms():
+    if not NORMS_FILE.exists():
+        return None
+    mt = NORMS_FILE.stat().st_mtime
+    if _norms["mtime"] != mt:
+        _norms["data"], _norms["mtime"] = json.loads(NORMS_FILE.read_text(encoding="utf-8")), mt
+    return _norms["data"]
+
+
+def _norm_label(age_g, gender):
+    parts = []
+    if age_g:
+        parts.append("70 歲以上" if age_g == "70-120" else age_g.replace("-", "–") + " 歲")
+    if gender:
+        parts.append({"female": "女性", "male": "男性"}[gender])
+    return "".join(parts) if parts else "所有人"
+
+
+def norm_group(age, gender):
+    """依序找樣本數夠的最細分組：年齡 + 性別 → 年齡 → 性別 → 所有人。回傳 (分組 dict, 說明) 或 (None, None)。"""
+    norms = _load_norms()
+    if not norms:
+        return None, None
+    age_g = next((g for top, g in AGE_GROUPS if age <= top), None) if age is not None else None
+    sex = GENDER_KEY.get(gender)
+    for a, s in ((age_g, sex), (age_g, None), (None, sex), (None, None)):
+        name = "|".join(p for p in (f"age={a}" if a else "", f"gender={s}" if s else "") if p) or "all"
+        if name in norms["groups"]:
+            g = norms["groups"][name]
+            return g, {"label": _norm_label(a, s), "n": g["n"], "group": name}
+    return None, None
+
+
+def _rank_pct(q, qs, x):
+    """百分位表 q (對應百分位 qs) 中，數值 x 排在第幾百分位。表裡有相同值 (例如很多人 0 分) 時取中間。"""
+    q = np.maximum.accumulate(np.asarray(q, float))
+    below, upto = np.searchsorted(q, x, side="left"), np.searchsorted(q, x, side="right")
+    if upto - below >= 2:                           # x 剛好等於一串相同的值 → 取這串的中間
+        return float(qs[below] + qs[upto - 1]) / 2
+    ramp = np.arange(len(q)) * 1e-9                 # 其他地方的相同值不影響內插，加極小遞增量讓 x 軸嚴格遞增
+    return float(np.interp(x, q + ramp, qs, left=0, right=100))
+
+
+def _percentiles(results, age, gender, lighting):
+    """VISIA 的做法：和同年齡、同性別的人比，回傳 ({指標: 贏過百分之多少的人}, 比較族群說明)。
+    贏過 = 族群裡嚴重度比你高的人占多少 %，從百分位表內插。UV 照片與沒有常模的指標不算。"""
+    if lighting != "standard":
+        return {}, None
+    g, info = norm_group(age, gender)
+    if not g:
+        return {}, None
+    qs = np.array(_load_norms()["quantiles"], float)
+    return {k: round(100 - _rank_pct(g["q"][k], qs, r["severity"])) for k, r in results.items() if k in g["q"]}, info
 
 
 def store_training_image(data, pp, feats, lighting, subject_code=None, source="upload", subject_info=None, group=None):
@@ -222,8 +273,8 @@ def _region_preview(pp):
     return vis
 
 
-def build_report(pp, results, age, lighting):
-    pct = _percentiles(results, age, lighting)
+def build_report(pp, results, age, lighting, gender=None):
+    pct, norm = _percentiles(results, age, gender, lighting)
     indicators = []
     for k, r in results.items():
         kb = KB[k]
@@ -247,6 +298,7 @@ def build_report(pp, results, age, lighting):
                else "整體膚況良好，維持防曬與保濕即可")
     return {
         "lighting": lighting, "quality": pp["quality"], "color": pp["color"], "overall_score": overall, "summary": summary,
+        "norm": norm,
         "original": _b64(pp["face_raw"]), "preprocessed": _b64(pp["face"]),
         "regions_preview": _b64(_region_preview(pp)),
         "indicators": indicators, "general_tips": GENERAL_TIPS, "disclaimer": DISCLAIMER,
@@ -351,7 +403,7 @@ def analyze(data: bytes, lighting="standard", age=None, gender=None, skin_type=N
         pp, results, feats = extract(data, lighting, frames, device)
     if capture:
         pp["quality"]["capture"] = capture
-    report = build_report(pp, results, age, lighting)
+    report = build_report(pp, results, age, lighting, gender)
     if sides:
         ill = pp["color"].get("illuminant_bgr")
         report["sides"] = analyze_sides(sides, ill)

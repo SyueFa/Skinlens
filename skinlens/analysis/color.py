@@ -149,6 +149,36 @@ def skin_anchor(pp):
     return np.median(px[(y >= lo) & (y <= hi)], axis=0)
 
 
+# ITA° 膚色分級 (Chardon et al., IJCS 1991)：> 55 非常淺、41–55 淺、28–41 中間、10–28 小麥、−30–10 棕、< −30 深
+# (棕、深合併：FFHQ 裡很少)
+ITA_GROUPS = [(55, "very_light", "非常淺"), (41, "light", "淺"), (28, "intermediate", "中間"),
+              (10, "tan", "小麥"), (-999, "brown", "棕到深")]
+TONE_REGIONS = ("forehead", "cheek_l", "cheek_r")
+
+
+def skin_tone(pp):
+    """校色後的額頭、兩頰皮膚 → ITA° = arctan((L* − 50) / b*) × 180/π 與分級 (取 L*、b* 中位數，排除最亮 / 最暗 10%)。
+    只記錄、不顯示、不用在常模分組：沒校準的照片 L* 受曝光影響很大 (FFHQ 暖光室內照的淺膚色量成 L* 33、
+    被判成「深」)；試過用眼白亮度做曝光參考也不行 (眼白常在眼窩陰影裡，比皮膚還暗)。
+    留著是為了之後用手機實拍驗證 (同一個人換手機差多少)。皮膚太少時回傳 None。"""
+    sel = pp["skin"] > 0
+    reg = np.zeros_like(sel)
+    for k in TONE_REGIONS:
+        if k in pp["regions"]:
+            reg |= pp["regions"][k] > 0
+    sel &= reg
+    if sel.sum() < 500:
+        return None
+    lab = cv2.cvtColor(pp["face"], cv2.COLOR_BGR2LAB)[sel].astype(np.float32)
+    L, b = lab[:, 0] * (100 / 255), lab[:, 2] - 128
+    lo, hi = np.percentile(L, [10, 90])
+    keep = (L >= lo) & (L <= hi)
+    Lm, bm = float(np.median(L[keep])), float(np.median(b[keep]))
+    ita = float(np.degrees(np.arctan2(Lm - 50, max(bm, 1e-3))))
+    key, name = next((k, n) for t, k, n in ITA_GROUPS if ita > t)
+    return {"ita": round(ita, 1), "group": key, "name": name, "L": round(Lm, 1), "b": round(bm, 1)}
+
+
 def session_illuminant(frames, still):
     """睜眼影格 (多張前處理結果) 的眼白光源 → 閉眼照片的光源。回傳 (光源 BGR 或 None, 說明 dict)。
     每張影格：E_still = E_frame × (照片膚色 / 影格膚色)。同一個人、同一盞燈、只隔幾秒，
