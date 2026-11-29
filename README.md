@@ -181,6 +181,31 @@ U-Net 畫出的線條像素 ÷ 臉部面積，套用和人工答案完全相同�
 
 範例照片來自 FFHQ (各照片依原作者的 Creative Commons 授權)，遮罩來自 FFHQ-Wrinkle (CC BY-NC-SA 4.0)。
 
+#### 自動遮罩預訓練 (兩階段)
+
+照 FFHQ-Wrinkle 論文的做法 (Moon et al., ICPR 2024)：先用 FFHQ-Wrinkle 的自動遮罩 (用紋理圖產生的粗略答案，0–150 的連續值，
+約 29% 像素非零，眼睛輪廓、唇緣也會被標進去) 預訓練，讓模型先學會「臉上的細線長什麼樣子」，再用 800 張人工遮罩微調。
+同一份程式、同樣的 800 / 100 / 100 切分與設定，只差起點；驗證組、測試組的照片不參與預訓練：
+
+| 測試組 100 張 | 沒有預訓練 | 1 萬張預訓練 (20 回合) | 5 萬張預訓練 (8 回合) |
+|---|---|---|---|
+| Dice | 0.6184 | **0.6281** | 0.6226 |
+| 容許 2px Dice | 0.7768 | **0.7871** | 0.7809 |
+| 皺紋量相關 r | 0.871 | **0.882** | 0.848 |
+| 和「沒有預訓練」比 (bootstrap 5,000 次) | — | +0.0097，95% 區間 [+0.001, +0.018]，逐張 64 勝 36 敗 | +0.0041，[−0.004, +0.012] (不顯著) |
+
+只有 1 萬張的版本顯著比較好；5 萬張沒有更好 (和 1 萬張比 +0.0055、[−0.003, +0.014] 分不出高下)，
+可能是自動遮罩本身粗糙，預訓練越多越習慣錯的答案。1 萬張版本轉成 ONNX 後在 CPU 上測試組 Dice 0.6282 (和 PyTorch 一致)。
+
+```bash
+uv run python scripts/download_ffhq.py --meta <ffhq-dataset-v2.json> --out datasets/ffhq_images1024 --start 0 --end 10000 \
+    --exclude data/wrinkle_seg/split.json                               # 原圖 (逐張驗 MD5，驗證 / 測試組不下載)
+uv run python scripts/prepare_wrinkle_weak.py datasets/ffhq_images1024 <weak_wrinkle_masks>   # 轉到臉部座標
+uv run --extra train python scripts/train_wrinkle_seg.py --pretrain data/wrinkle_weak --epochs 20 --batch 16
+uv run --extra train python scripts/train_wrinkle_seg.py --init models/wrinkle_seg_pretrain.pt --tag pretrain10k
+uv run --extra train python scripts/export_wrinkle_onnx.py --tag pretrain10k   # → wrinkle_seg_pretrain10k.onnx / .json
+```
+
 訓練環境：`uv sync --extra train` 會安裝 CUDA 12.8 版 PyTorch (RTX 5090 / Blackwell 需要 12.8 以上)；網站本身不需要 PyTorch，`requirements.txt` 也不含。
 
 ### 重建資料 (新電腦)
