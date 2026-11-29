@@ -33,6 +33,13 @@ LIGHT_WARN_STOPS = 1.3
 # 這裡是手動上傳照片的保險。FFHQ 參考族群 (網路照片) 左右轉 P5–P95 約 −21~+17、上下 −13~+9；
 # 一般手機自拍左右 1–3°、上下 −5~−11 (手機拿得比臉低)
 POSE_WARN_YAW, POSE_WARN_PITCH = 15.0, 15.0
+# 拍照流程正臉連拍 (capture.js 拍 3 張)：每張各自分析，每項指標取中位數，降低單張的偶然誤差
+# (交接文件實測：同一次的影格斑點 49–84、iPhone 連拍紅色區 37 / 77)。
+# 清晰度 = 皮膚上的 Laplacian 變異數 (preprocess.quality.blur)：FFHQ 1024 照片 P5 6.8、中位數 22.8；
+# Kaggle 640 模糊網路圖中位數 3.6；手機網站拍照實測約 21。
+BURST_MIN_BLUR = 8.0      # 最清楚的一張也低於這個值 → 整組太模糊，要求重拍
+BURST_REL_BLUR = 0.6      # 低於最清楚那張的 60% → 這張晃到了，不計分
+BURST_SPREAD_WARN = 25.0  # 計分的照片之間，某項分數差距超過這麼多分 → 提醒重拍
 UV_NOTICE = ("紫外線色斑、紫質是實驗性功能：需要在 365nm UV 燈下拍攝，尚未經人工標註校正，結果僅供參考。"
              "如果照片是一般光線拍的，這兩項分數沒有意義。")
 
@@ -42,15 +49,23 @@ def _b64(img, q=85):
     return "data:image/jpeg;base64," + base64.b64encode(buf).decode()
 
 
-def _session_color(pp, frames):
-    """網頁拍照流程：用睜眼影格的眼白估光源，重新校色閉眼照片 (analysis/color.session_illuminant)。
-    影格都不能用 (沒偵測到臉、眼白不可信) 時保留照片自己估的校色，並在 color 裡記下原因。"""
+def preprocess_frames(frames):
+    """睜眼影格的前處理 (偵測不到臉的略過)。連拍時多張照片共用，不必每張重算。"""
     fpps = []
-    for fb in frames:
+    for fb in frames or []:
         try:
             fpps.append(preprocess(load_image(fb)))
         except ValueError:
             continue
+    return fpps
+
+
+def _session_color(pp, frames, fpps=None):
+    """網頁拍照流程：用睜眼影格的眼白估光源，重新校色閉眼照片 (analysis/color.session_illuminant)。
+    影格都不能用 (沒偵測到臉、眼白不可信) 時保留照片自己估的校色，並在 color 裡記下原因。
+    fpps：已經前處理好的影格 (preprocess_frames)，沒給就從 frames 算。"""
+    if fpps is None:
+        fpps = preprocess_frames(frames)
     illum, info = color.session_illuminant(fpps, pp)
     info["frames_received"] = len(frames)
     if illum is not None:
@@ -76,14 +91,15 @@ def pose_warning(pose):
             "建議手機與眼睛同高、臉正對鏡頭後重拍")
 
 
-def extract(data: bytes, lighting="standard", frames=None, device=None):
+def extract(data: bytes, lighting="standard", frames=None, device=None, frame_pps=None):
     """影像 → (前處理結果, 各指標結果, 特徵向量)。模型校正也在這裡套用。
     frames：網頁拍照流程的睜眼影格 (JPEG bytes)，用來校色閉眼照片。
-    device：照片沒有 EXIF 時 (網頁相機) 由前端提供的裝置名稱。"""
+    device：照片沒有 EXIF 時 (網頁相機) 由前端提供的裝置名稱。
+    frame_pps：影格已經前處理好的結果 (連拍共用)。"""
     pp = preprocess(load_image(data))
     pp["quality"]["device"] = device_model(data) or device
     if frames:
-        _session_color(pp, frames)
+        _session_color(pp, frames, frame_pps)
     results = analyze_all(pp, lighting)
     feats = feature_vector(results, pp)
     shine = feats.get("specular.ratio", 0.0)
@@ -116,6 +132,48 @@ def extract(data: bytes, lighting="standard", frames=None, device=None):
         else:
             r["source"] = "heuristic"
     return pp, results, feats
+
+
+def combine_burst(shots, numbers=None, total=None):
+    """正臉連拍合併。shots：[(照片 bytes, pp, results, feats), ...] (依拍攝順序)。
+    numbers：每張是連拍的第幾張 (1 起算；中間有偵測不到臉被略過時不連續)；total：連拍總張數。
+    1. 太模糊的不計分：最清楚的一張 < BURST_MIN_BLUR → ValueError 要求重拍；
+       其他低於最清楚那張 BURST_REL_BLUR 倍的略過 (拍的時候晃到)
+    2. 每項指標的嚴重度取計分照片的中位數
+    3. 標示圖、特徵、存檔用「各項分數最接近中位數」的那一張 (代表照片)
+    回傳 (代表照片 bytes, pp, results, feats)；pp["quality"]["burst"] 記錄每張的清晰度與分數。"""
+    blurs = [s[1]["quality"]["blur"] for s in shots]
+    best = max(blurs)
+    if best < BURST_MIN_BLUR:
+        raise ValueError(f"照片太模糊 (清晰度 {best:.0f}，至少要 {BURST_MIN_BLUR:.0f})，無法可靠分析。"
+                         "請在光線充足的地方、手機拿穩、對焦清楚後重拍")
+    used = [i for i, b in enumerate(blurs) if b >= best * BURST_REL_BLUR]
+    keys = list(shots[used[0]][2])
+    sev = [{k: s[2][k]["severity"] for k in keys} for s in shots]     # 每張自己的分數 (合併前)
+    med = {k: float(np.median([sev[i][k] for i in used])) for k in keys}
+    spread = {k: round(max(sev[i][k] for i in used) - min(sev[i][k] for i in used), 1) for k in keys}
+    rep = min(used, key=lambda i: sum(abs(sev[i][k] - med[k]) for k in keys))
+    data, pp, results, feats = shots[rep]
+    for k in keys:
+        results[k]["severity"] = round(med[k], 1)
+    numbers = numbers or list(range(1, len(shots) + 1))
+    total = total or len(shots)
+    pp["quality"]["burst"] = {"shots": total, "analyzed": numbers, "used": [numbers[i] for i in used],
+                              "representative": numbers[rep], "blur": [round(b, 1) for b in blurs],
+                              "spread": spread, "severity": sev}
+    no_face = total - len(shots)
+    if no_face:
+        pp["quality"]["warnings"].append(f"連拍 {total} 張中有 {no_face} 張偵測不到臉部 (可能剛好轉頭)，沒有計入分數")
+    dropped = len(shots) - len(used)
+    if dropped:
+        pp["quality"]["warnings"].append(f"連拍 {total} 張中有 {dropped} 張比較模糊 (可能晃到)，沒有計入分數")
+    wide = [KB[k]["name"] for k in keys if k not in EXPERIMENTAL and spread[k] > BURST_SPREAD_WARN]
+    if len(used) > 1 and wide:
+        pp["quality"]["warnings"].append(
+            f"連拍的照片之間，{'、'.join(wide)}分數差距較大 (超過 {BURST_SPREAD_WARN:.0f} 分)，"
+            "可能拍攝時有晃動或光線變化。分數已取中間值，建議在穩定的光線下重拍確認")
+        pp["quality"]["ok"] = False
+    return data, pp, results, feats
 
 
 def _percentiles(results, age, lighting):
@@ -243,9 +301,10 @@ def strip_images(report):
     return r
 
 
-def save_capture_local(data, frames, sides, pp, results, report, device):
+def save_capture_local(data, frames, sides, pp, results, report, device, bursts=None):
     """把這次拍照的所有影像與分數存到 CONSENT_SAVE_DIR/capture_<時間>/ (本機測試、跨次比較用)：
-      still.jpg      分析用的照片 (拍照流程是閉眼照)
+      still.jpg      分析用的照片 (拍照流程是閉眼照；連拍時是代表照片)
+      shot_N.jpg     連拍的每一張正臉 (依拍攝順序；scores.json 的 quality.burst 有每張的分數)
       frame_N.jpg    睜眼影格 (眼白校色用)
       side_N.jpg     左、右轉的側臉照片
       scores.json    各指標分數、原始量測值、照片品質、裝置"""
@@ -255,6 +314,8 @@ def save_capture_local(data, frames, sides, pp, results, report, device):
     d = root / f"capture_{datetime.now():%Y%m%d_%H%M%S}"
     d.mkdir(parents=True, exist_ok=True)
     (d / "still.jpg").write_bytes(data)
+    for i, b in enumerate(bursts or [], 1):
+        (d / f"shot_{i}.jpg").write_bytes(b)
     for i, b in enumerate(frames or [], 1):
         (d / f"frame_{i}.jpg").write_bytes(b)
     for i, b in enumerate(sides or [], 1):
@@ -267,11 +328,27 @@ def save_capture_local(data, frames, sides, pp, results, report, device):
 
 
 def analyze(data: bytes, lighting="standard", age=None, gender=None, skin_type=None, consent=False, user=None,
-            frames=None, device=None, sides=None, capture=None):
+            frames=None, device=None, sides=None, capture=None, bursts=None):
     """網站上傳分析。會員 → 存入歷史紀錄；勾選同意 → 照片另存訓練資料池。
     frames：網頁拍照流程的睜眼影格，用來校色閉眼照片。sides：左、右轉的側臉照片 (補充分析)。
-    capture：拍照流程記錄的拍攝方式 (真正拍照 / 影片畫面) 與解析度，存進照片品質資訊。"""
-    pp, results, feats = extract(data, lighting, frames, device)
+    capture：拍照流程記錄的拍攝方式 (真正拍照 / 影片畫面) 與解析度，存進照片品質資訊。
+    bursts：同一次連拍的其他正臉照片 (data 是第一張)。有給就每張各自分析、取中位數 (combine_burst)。"""
+    if bursts:
+        fpps = preprocess_frames(frames) if frames else None
+        all_shots = [data, *bursts]
+        shots, numbers = [], []
+        for n, b in enumerate(all_shots, 1):
+            try:
+                shots.append((b, *extract(b, lighting, frames, device, fpps)))
+                numbers.append(n)
+            except ValueError:
+                continue          # 某一張偵測不到臉 (例如剛好轉頭) 就略過，其他張照常
+        if not shots:
+            raise ValueError("連拍的照片都偵測不到臉部，請正對鏡頭重拍")
+        data, pp, results, feats = combine_burst(shots, numbers, len(all_shots))
+    else:
+        all_shots = None
+        pp, results, feats = extract(data, lighting, frames, device)
     if capture:
         pp["quality"]["capture"] = capture
     report = build_report(pp, results, age, lighting)
@@ -281,7 +358,7 @@ def analyze(data: bytes, lighting="standard", age=None, gender=None, skin_type=N
 
     image_id = None
     if consent and CONSENT_SAVE_DIR:          # 本機測試：存到資料夾，不進資料庫
-        save_capture_local(data, frames, sides, pp, results, report, device)
+        save_capture_local(data, frames, sides, pp, results, report, device, all_shots)
         consent = False
     elif consent:
         image_id = store_training_image(data, pp, feats, lighting,

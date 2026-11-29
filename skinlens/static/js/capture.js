@@ -1,16 +1,19 @@
 /* 網頁拍照流程：開相機 → 對正 (即時偵測頭部角度，臉正對鏡頭、在框內才開始)
- *   → 睜眼看鏡頭 5 秒 (背景擷取影格，後端用眼白校色) → 閉眼 3 秒 → 確認還是正臉才拍
+ *   → 睜眼看鏡頭 5 秒 (背景擷取影格，後端用眼白校色) → 閉眼 3 秒 → 確認還是正臉才連拍 3 張
+ *     (後端每張各自分析、取中位數，太模糊的不計分)
  *   → (選用) 眼睛繼續閉著，轉向左邊、右邊，轉夠了才各拍一張側臉。
  * 閉眼時看不到螢幕，所以倒數、姿勢提示與完成都用嗶聲 + 語音。
  * 臉部偵測 (facepose.js) 載入失敗時退回只按秒數倒數，後端仍會檢查角度並提醒。
  * 拍照：支援的瀏覽器 (Android Chrome) 用真正的拍照功能拿相機完整解析度；不支援 (iPhone Safari)
  *   改用最高解析度的影片畫面。偵測與引導照常在即時畫面上跑，只有快門那一刻換成拍照，並有閃白 + 快門聲。
- * 用法：SLCapture.start({video, canvas, guide, onStatus(title, count), onDone({still, frames, sides, info}), onError(msg), withSides})
+ * 用法：SLCapture.start({video, canvas, guide, onStatus(title, count), onDone({still, bursts, frames, sides, info}), onError(msg), withSides})
+ *   still：第一張正臉；bursts：接著連拍的其他正臉
  *   info：每張照片怎麼拍的 (photo = 真正拍照 / video = 影片畫面) 與解析度，送給後端記錄
  *       SLCapture.stop()
  */
 window.SLCapture = (function () {
   const OPEN_SEC = 5, CLOSE_SEC = 3, SIDE_SEC = 3;
+  const BURST = 3, BURST_GAP_MS = 400;      // 正臉連拍張數與間隔 (後端取中位數，降低單張的偶然誤差)
   const FRAME_EVERY_MS = 600, FRAME_START_MS = 1000;   // 前 1 秒讓自動曝光穩定，之後每 0.6 秒抓一張
   const FRAME_MAX_SIDE = 1280, STILL_MAX_SIDE = 4096;   // 影格只用來看眼白，不必太大；照片要越清楚越好 (毛孔、紋理)
   // 跟鏡頭要的畫面解析度：越高越好，拿不到時瀏覽器會給最接近的 (ideal 不會失敗)
@@ -298,10 +301,17 @@ window.SLCapture = (function () {
       await waitPose(300, SHOT_WAIT_MS, () => { onStatus(cur.hint || "保持不動", ""); voiceHint(cur.hint); });
       if (cancelled) return;
     }
-    onStatus("拍照中…", "");
-    const front = await shoot(video);
-    const still = front.blob;
-    const info = {still: {method: front.method, w: front.w, h: front.h}, sides: [],
+    // 連拍：每張都有快門聲，閉眼也知道拍到第幾張
+    const fronts = [];
+    for (let i = 1; i <= BURST; i++) {
+      onStatus(`拍照中… 第 ${i} / ${BURST} 張`, "");
+      fronts.push(await shoot(video));
+      if (cancelled) return;
+      if (i < BURST) await wait(BURST_GAP_MS);
+    }
+    const shotInfo = p => ({method: p.method, w: p.w, h: p.h});
+    const still = fronts[0].blob, bursts = fronts.slice(1).map(p => p.blob);
+    const info = {still: shotInfo(fronts[0]), bursts: fronts.slice(1).map(shotInfo), sides: [],
                   video: {w: video.videoWidth, h: video.videoHeight}};
     const shots = [];
 
@@ -333,14 +343,14 @@ window.SLCapture = (function () {
         onStatus("拍照中…", "");
         const s = await shoot(video);
         shots.push(s.blob);
-        info.sides.push({method: s.method, w: s.w, h: s.h});
+        info.sides.push(shotInfo(s));
       }
     }
 
     beep(1320, 400);
     say("好了，可以睜開眼睛");
     stop();
-    onDone({still, frames, sides: shots, info});
+    onDone({still, bursts, frames, sides: shots, info});
   }
 
   // 網頁相機拍的照片沒有 EXIF，從瀏覽器資訊推測裝置 (Android 會帶型號代碼，iPhone 只知道是 iPhone)，

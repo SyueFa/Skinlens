@@ -1,6 +1,6 @@
 /* 首頁：選照片 (或相機拍照流程) → 上傳 /api/analyze → 顯示報告 */
 $(function () {
-  let fileObj = null, frameBlobs = [], sideBlobs = [], captureInfo = null, timer = null;
+  let fileObj = null, frameBlobs = [], sideBlobs = [], burstBlobs = [], captureInfo = null, timer = null;
   const prof = window.CURRENT_USER?.profile || {};
   if (prof.age) $("#age").val(prof.age);
   if (prof.gender) $("#gender").val(prof.gender);
@@ -9,14 +9,16 @@ $(function () {
   // 選 UV 光源時提醒：需要 365nm UV 燈拍攝，且尚未校正
   $("#lighting").on("change", function () { $("#uv-warn").prop("hidden", this.value !== "uv"); });
 
-  // frames：相機拍照流程的睜眼影格 (後端用眼白校色)；sides：左右側臉照片。手動上傳的照片兩者都沒有
-  function pick(f, frames = [], sides = [], info = null) {
+  // frames：相機拍照流程的睜眼影格 (後端用眼白校色)；sides：左右側臉照片；bursts：連拍的其他正臉。
+  // 手動上傳的照片這些都沒有
+  function pick(f, frames = [], sides = [], info = null, bursts = []) {
     if (!f) return;
     if (!f.type.startsWith("image/")) { showErr("請選擇圖片檔 (JPG、PNG)"); return; }
     if (f.size > 15 * 1024 * 1024) { showErr("照片太大，請小於 15MB"); return; }
     fileObj = f;
     frameBlobs = frames;
     sideBlobs = sides;
+    burstBlobs = bursts;
     captureInfo = info;   // 拍照流程：每張照片怎麼拍的、解析度 (後端記錄)
     $("#preview").attr("src", URL.createObjectURL(f)).removeClass("d-none");
     $("#drop-empty").addClass("d-none");
@@ -48,9 +50,9 @@ $(function () {
       canvas: document.getElementById("cam-mesh"),     // 即時臉部特徵點
       guide: document.getElementById("cam-guide"),     // 引導框：對正變綠色
       onStatus: (title, count) => { $("#cam-title").text(title); $("#cam-count").text(count); },
-      onDone: ({still, frames, sides, info}) => {
+      onDone: ({still, bursts, frames, sides, info}) => {
         camUi(false);
-        pick(new File([still], "capture.jpg", {type: "image/jpeg"}), frames, sides, info);
+        pick(new File([still], "capture.jpg", {type: "image/jpeg"}), frames, sides, info, bursts);
         $("#go").trigger("click");
       },
       onError: msg => { camUi(false); showErr(msg); },
@@ -80,6 +82,7 @@ $(function () {
     fd.append("file", fileObj);
     frameBlobs.forEach((b, i) => fd.append("frames", b, `frame${i}.jpg`));
     sideBlobs.forEach((b, i) => fd.append("sides", b, `side${i}.jpg`));
+    burstBlobs.forEach((b, i) => fd.append("bursts", b, `burst${i}.jpg`));
     if (captureInfo) fd.append("capture", JSON.stringify(captureInfo));
     if (frameBlobs.length && SLCapture.deviceLabel()) fd.append("device", SLCapture.deviceLabel());
     ["lighting", "age", "gender", "skin_type"].forEach(k => { const v = $("#" + k).val(); if (v) fd.append(k, v); });
