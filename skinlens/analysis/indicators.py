@@ -465,7 +465,11 @@ def detect_texture(pp):
       2. 帶通 (DoG，0.25–1 mm，用瞳距換成像素)：太細的是感光 / JPEG 雜訊，太粗的是臉的輪廓起伏，都不算
       3. 只看兩頰，扣掉反光 (鼻子、額頭的油光和毛孔會干擾)
       4. 量化：帶通殘差的標準差 (× 100，約等於凹凸造成的亮度起伏 %) → 族群校準
-    尺度用 mm 定義，臉大臉小、照片解析度不同時量到的是同樣大小的凹凸。"""
+    尺度用 mm 定義，臉大臉小、照片解析度不同時量到的是同樣大小的凹凸。
+    另記雜訊參考值 (只當校正模型特徵，不改分數)：
+      noise       比紋理更細的成分 (log 亮度 − σ 0.7 px 模糊) 的標準差 × 100，主要是感光元件 / JPEG 雜訊與銳利化
+      noise_ratio 紋理 ÷ 雜訊。手機的銳利化會讓細節和雜訊一起變強，比值抵銷掉一部分：
+                  同一支 iPhone 兩張 3.04 / 2.97 (紋理本身 22 / 36 分)，但換手機會偏移 (小米 2.3)，所以不直接計分"""
     hr = hires(pp)
     zone = _hr_zone(pp, hr, TEXTURE_ROI)
     if zone.sum() < 500:
@@ -486,10 +490,13 @@ def detect_texture(pp):
         return 100 * float(np.std(np.clip(v, lo, hi)))
 
     raw = rough(zone)
+    noise = 100 * float(np.std((Y - cv2.GaussianBlur(Y, (0, 0), 0.7))[zone]))
     k = int(2 * px_mm) | 1                          # 局部粗糙度：約 2 mm 的範圍
     local = 100 * np.sqrt(np.maximum(cv2.blur(dog ** 2, (k, k)), 0))
     mask = to_face_scale((local > max(1.6 * raw, 1.0)) & zone, pp)
     res = _pack("texture", raw, 0, mask, {})
+    res["noise"] = round(noise, 3)
+    res["noise_ratio"] = round(raw / max(noise, 1e-3), 3)
     res["by_region"] = {r: round(rough((hr["regions"][r] > 0) & zone), 3) for r in TEXTURE_ROI
                         if ((hr["regions"][r] > 0) & zone).sum() > 200 * hr["k"] ** 2}
     return res
@@ -602,7 +609,7 @@ def feature_vector(results, pp):
         for reg, v in r["by_region"].items():
             feats[f"{k}.{reg}"] = v
         for extra in ("pigment_unevenness", "inflamed_spots", "intensity", "diffuse_pct", "vessel_pct",
-                      "brown_count", "red_count", "pore_noise", "pores_hr_per_cm2"):
+                      "brown_count", "red_count", "pore_noise", "pores_hr_per_cm2", "noise", "noise_ratio"):
             if extra in r:
                 feats[f"{k}.{extra}"] = r[extra]
     skin = pp["skin"] > 0
