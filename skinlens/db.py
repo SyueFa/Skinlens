@@ -7,6 +7,7 @@ images             訓練用照片                          sha256, processed_pa
 annotations        人工標註 = 訓練答案                 image_id, indicator, annotator, severity (0~4), score (0~100)
 analyses           每次分析結果 (會員歷史、同齡百分位)  user_id, age, lighting, overall_score, results, report
 model_versions     訓練紀錄                            name, metrics, n_samples
+lesion_labels      逐顆病灶標註 (斑點、毛孔的正確答案)  image_id, indicator, annotator, size, candidates, added
 """
 from datetime import datetime, timezone
 from bson import ObjectId
@@ -22,6 +23,7 @@ client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=5000, tz_aware=True)
 db = client[MONGO_DB]
 users, subjects, images = db.users, db.subjects, db.images
 annotations, analyses, model_versions = db.annotations, db.analyses, db.model_versions
+lesion_labels = db.lesion_labels
 
 
 def now():
@@ -41,7 +43,7 @@ def oid(s):
 def init_db():
     """建立集合 (預設繁體中文排序) 與索引。重複執行沒關係。"""
     existing = set(db.list_collection_names())
-    for name in ("users", "subjects", "images", "annotations", "analyses", "model_versions"):
+    for name in ("users", "subjects", "images", "annotations", "analyses", "model_versions", "lesion_labels"):
         if name not in existing:
             db.create_collection(name, collation=COLLATION_ZH)
     users.create_index("email", unique=True)
@@ -52,3 +54,4 @@ def init_db():
     annotations.create_index("indicator")
     analyses.create_index([("user_id", ASCENDING), ("created_at", DESCENDING)])
     analyses.create_index([("lighting", ASCENDING), ("age", ASCENDING)])
+    lesion_labels.create_index([("image_id", ASCENDING), ("indicator", ASCENDING), ("annotator", ASCENDING)], unique=True)

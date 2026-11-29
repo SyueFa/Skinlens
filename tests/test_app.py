@@ -122,12 +122,49 @@ def run():
     check(len(c.get("/api/admin/models").get_json()) == 1, "訓練紀錄")
     csv = c.get("/api/admin/export.csv")
     check(csv.status_code == 200 and b"label_spots" in csv.data, "匯出 CSV")
+
+    print("[逐顆病灶標註]")
+    check(c.get("/admin/lesions").status_code == 200, "病灶標註頁 200")
+    check(c.get(f"/api/admin/lesions/{iid}?indicator=wrinkles").status_code == 400, "不能逐顆標註的指標 400")
+    r = c.get(f"/api/admin/lesions/{iid}?indicator=spots")
+    lj = r.get_json()
+    check(r.status_code == 200 and lj["image"].startswith("data:image/png") and len(lj["size"]) == 2 and not lj["saved"],
+          f"候選點 ({len(lj.get('candidates', []))} 個)")
+    cands = [dict(p, label="yes" if i % 2 == 0 else "no") for i, p in enumerate(lj["candidates"])]
+    added = [{"x": 100.0, "y": 120.0, "r": 3}]
+    check(c.post("/api/admin/lesions", json={"image_id": iid, "indicator": "spots", "candidates": cands}).status_code == 400,
+          "缺尺寸 400")
+    r = c.post("/api/admin/lesions", json={"image_id": iid, "indicator": "spots", "size": lj["size"],
+                                           "candidates": cands, "added": added})
+    st = r.get_json().get("stats", {})
+    check(r.status_code == 200 and st["yes"] == (len(cands) + 1) // 2 and st["missed"] == 1, f"儲存病灶標註 {st}")
+    again = c.get(f"/api/admin/lesions/{iid}?indicator=spots").get_json()
+    check(again["saved"] and again["added"] == added and [p["label"] for p in again["candidates"]] == [p["label"] for p in cands],
+          "重新讀取 → 載入已存的標註")
+    check(len(c.get("/api/admin/lesions").get_json()) == 1, "已標註清單")
+    ev = c.get("/api/admin/lesions/eval").get_json()
+    sp = ev.get("spots", {})
+    # 演算法沒改：偵測結果 = 原候選點，標「是」的全部對到；補的那顆沒找到
+    check(sp.get("images") == 1 and sp["tp"] == st["yes"] and sp["truth"] == st["yes"] + 1, f"評估目前演算法 {sp}")
+
     check(c.delete(f"/api/admin/images/{iid}").status_code == 200, "刪除照片")
     check(c.get("/api/admin/stats").get_json()["images"] == 0, "照片已刪")
+    check(len(c.get("/api/admin/lesions").get_json()) == 0, "刪照片時一併刪除病灶標註")
 
     client.drop_database("skinlens_test")
     print(f"\n{'全部通過' if not check.failed else f'失敗 {check.failed} 項'}")
     return check.failed
+
+
+def test_lesion_match():
+    """病灶比對：一對一配對；沒對到答案、但對到「還沒看過的候選點」的偵測結果不計入正確率。"""
+    from skinlens.services import lesions as L
+    truth = [{"x": 10, "y": 10, "r": 1.5}, {"x": 40, "y": 5, "r": 2}]
+    preds = [{"x": 11, "y": 10}, {"x": 11.5, "y": 10.5}, {"x": 30, "y": 30}, {"x": 60, "y": 60}]
+    assert L.match(preds, truth) == (1, 4, 2)                       # 兩個偵測都靠近同一個答案，只算一次
+    assert L.match(preds, truth, [{"x": 30, "y": 30, "r": 2}]) == (1, 3, 2)
+    doc = {"candidates": [{"label": "yes"}, {"label": "no"}, {"label": None}], "added": [{"x": 1, "y": 1}]}
+    assert L.labeling_stats(doc) == {"yes": 1, "no": 1, "unreviewed": 1, "missed": 1, "precision": 0.5, "recall": 0.5}
 
 
 def test_kaggle_import_helpers():
