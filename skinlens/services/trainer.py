@@ -25,6 +25,11 @@ DEPLOY_RATIO = 0.9
 # 看「形狀」的指標不用色素 / 反光特徵：對照實驗 (scripts/compare_features.py) 顯示加入後皺紋 -0.5、毛孔 -1.9 個百分點，
 # 顏色類指標則有幫助 (紅色區 +8.1、紋理 +2.6、棕色斑 +2.2、斑點 +0.8)
 FEATURE_EXCLUDE = {"wrinkles": ("chromo.", "specular."), "pores": ("chromo.", "specular.")}
+# 只拿來評估、不拿來訓練的資料來源 (scripts/eval_kaggle.py 量「演算法和人工評分差多少」)：
+# Kaggle 是 640×640 模糊網路圖 (臉寬中位數 272 px、清晰度 3.6，手機照片約 21)，評分只有 0–5 分、
+# 斑點是雀斑 / 曬斑 / 痘疤取最大值。用它訓練出的模型學到的是「模糊小圖上評分者的習慣」，
+# 套到高解析度手機照片會把分數帶偏，所以不讓它覆蓋族群校準的分數
+EVAL_ONLY_SOURCES = {"kaggle_skin"}
 CV_REPEATS = 10       # 重複幾次不同的隨機分組；樣本少時只跑一次容易因為運氣好而誤上線
 _cache = {"mtime": None, "bundle": None}
 _lock = threading.Lock()
@@ -34,7 +39,10 @@ def _dataset(indicator):
     """回傳 (特徵 list, 分數 array, 分組 array)。同一張圖多位標註者 → 取平均 (降低個人主觀差異)。
     分組：同一張原始照片的不同副本 (images.group 相同) 屬於同一組，交叉驗證時不會被拆到訓練 / 驗證兩邊。"""
     agg = {}
+    eval_only = set(images.distinct("_id", {"source": {"$in": list(EVAL_ONLY_SOURCES)}}))
     for a in annotations.find({"indicator": indicator}, {"image_id": 1, "score": 1, "severity": 1}):
+        if a["image_id"] in eval_only:
+            continue
         score = a.get("score") if a.get("score") is not None else (a.get("severity") or 0) * 25
         agg.setdefault(a["image_id"], []).append(score)
     if not agg:
@@ -94,13 +102,18 @@ def train():
                 "pearson_r": round(corr, 3), "top_features": [[a, round(float(b), 3)] for a, b in top]}
         name = "gbr-" + datetime.now().strftime("%Y%m%d-%H%M%S")
         trained = bool(bundle["models"])
-        if trained:
-            joblib.dump(bundle, MODEL_PATH)
-            _cache["mtime"] = None
+        joblib.dump(bundle, MODEL_PATH)        # 沒有指標上線也要寫入 (空的)，否則舊模型會一直留著被使用
+        _cache["mtime"] = None
         model_versions.insert_one({"name": name, "kind": "sklearn", "deployed": trained, "metrics": bundle["metrics"],
                                    "n_samples": max((m["n"] for m in bundle["metrics"].values()), default=0),
                                    "created_at": now()})
-        msg = "訓練完成" if trained else "沒有任何指標的模型優於基準線，暫不上線 (需要更多或更一致的標註)"
+        if trained:
+            msg = "訓練完成"
+        elif all(m.get("n", 0) < MIN_SAMPLES for m in bundle["metrics"].values()):
+            msg = ("沒有可以訓練的標註 (Kaggle 評分只拿來評估，見 scripts/eval_kaggle.py)，"
+                   "各指標使用族群校準分數")
+        else:
+            msg = "沒有任何指標的模型優於基準線，暫不上線 (需要更多或更一致的標註)"
         return {"trained": trained, "version": name, "metrics": bundle["metrics"], "message": msg}
     finally:
         _lock.release()
