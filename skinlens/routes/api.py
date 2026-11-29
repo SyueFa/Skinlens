@@ -9,6 +9,7 @@ from ..services import analyzer
 
 bp = Blueprint("api", __name__, url_prefix="/api")
 MAX_FRAMES = 12      # 拍照流程最多接收幾張睜眼影格
+MAX_BURSTS = 4       # 正臉連拍除了第一張 (file) 以外最多幾張
 
 
 def _int_or_none(v, lo, hi):
@@ -21,7 +22,7 @@ def _int_or_none(v, lo, hi):
 
 def _capture_info(s):
     """拍照流程送來的拍攝方式 (photo = 真正拍照 / video = 影片畫面) 與解析度。只留已知欄位、限制大小。"""
-    if not s or len(s) > 1000:
+    if not s or len(s) > 2000:
         return None
     try:
         d = json.loads(s)
@@ -36,7 +37,8 @@ def _capture_info(s):
         return out
     try:
         return {"still": one(d.get("still")), "video": one(d.get("video")),
-                "sides": [one(x) for x in (d.get("sides") or [])[:2]]}
+                "sides": [one(x) for x in (d.get("sides") or [])[:2]],
+                "bursts": [one(x) for x in (d.get("bursts") or [])[:MAX_BURSTS]]}
     except (TypeError, ValueError, AttributeError):
         return None
 
@@ -61,9 +63,11 @@ def analyze():
     device = (form.get("device") or "").strip()[:60] or None   # 網頁相機沒有 EXIF，由前端從瀏覽器資訊推測
     sides = [b for b in (s.read() for s in request.files.getlist("sides")[:2]) if b]   # 左、右轉的側臉照片
     capture = _capture_info(form.get("capture"))
+    # 正臉連拍：file 是第一張，bursts 是接著拍的其他張 (每張各自分析、取中位數)
+    bursts = [b for b in (x.read() for x in request.files.getlist("bursts")[:MAX_BURSTS]) if b]
     try:
         report = analyzer.analyze(data, lighting, age, gender, skin_type, consent, user=g.user,
-                                  frames=frames, device=device, sides=sides, capture=capture)
+                                  frames=frames, device=device, sides=sides, capture=capture, bursts=bursts)
     except ValueError as e:          # 讀不到圖、找不到臉等
         return jsonify(error=str(e)), 422
     return jsonify(report)

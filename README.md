@@ -105,6 +105,9 @@ docs/                          架構圖 (draw.io) 與產生腳本
      → 指標辨識 (analysis/indicators.py)：原始量測值 → 校準曲線 → 0~100 嚴重度、病灶遮罩、各分區數值
      → 黑色素 / 血紅素分離與反光遮罩 (analysis/chromophore.py)：額外的色素特徵
      → 模型校正 (services/trainer.py)：已上線的指標改用模型分數
+     → (網頁拍照流程) 正臉連拍 3 張合併 (services/analyzer.combine_burst)：每張各自分析，
+        清晰度最高的一張 < 8 → 要求重拍；低於最清楚那張 60% 的不計分；每項指標取中位數，
+        標示圖用分數最接近中位數的那張；計分照片之間差距 > 25 分 → 提醒重拍
      → 同齡百分位 (同年齡 ±5 歲、至少 10 筆)
      → 報告 + 建議 (analysis/knowledge.py)
 ```
