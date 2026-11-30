@@ -18,6 +18,7 @@ from ..analysis.knowledge import INDICATORS as KB, GENERAL_TIPS, DISCLAIMER, lev
 from . import trainer
 
 IMAGE_KEYS = ("original", "preprocessed", "regions_preview")
+HAYASHI_NAMES = ["無", "輕度", "中度", "重度", "極重度"]   # Hayashi 痤瘡分級 (每半臉發炎痘痘數)
 EXPERIMENTAL = {"uv_spots", "porphyrins"}     # 需要 365nm UV 燈，尚未校準也沒有人工標註
 # 側臉補充分析：魚尾紋 (皺紋) 與外側臉頰；臉要轉超過這個程度 (鼻尖離中線 |比例 − 0.5|) 才算側臉
 SIDE_INDICATORS = {"wrinkles": detect_wrinkles, "spots": detect_spots,
@@ -285,6 +286,10 @@ def build_report(pp, results, age, lighting, gender=None):
             "severity": r["severity"], "score": round(100 - r["severity"], 1),
             "level": lv, "level_name": lv_name, "count": r["count"], "raw": r["raw"],
             "count_split": ({"棕色": r["brown_count"], "紅色": r["red_count"]} if "brown_count" in r else None),
+            # 紅色區的 AI 痘痘數與 Hayashi 痤瘡分級 (每半臉顆數，取較多的那邊)
+            "acne": ({"left": r["acne_left"], "right": r["acne_right"], "grade": r["hayashi_grade"],
+                      "grade_name": HAYASHI_NAMES[r["hayashi_grade"]], "severity_hayashi": r["severity_hayashi"],
+                      "severity_area": r["severity_area"]} if r.get("acne_method") == "ai" else None),
             "source": r["source"], "percentile": pct.get(k), "experimental": k in EXPERIMENTAL,
             "worst_regions": [w[0] for w in worst if w[1] > 0],
             "what": kb["what"], "causes": kb["causes"], "advice": kb["advice"][lv],

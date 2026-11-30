@@ -1,0 +1,31 @@
+{
+ "created_at": "2026-11-30T16:32:37",
+ "epochs": 40,
+ "lr": 0.0003,
+ "seed": 0,
+ "split": {
+  "train": 964,
+  "val": 112,
+  "test": 128
+ },
+ "threshold": 0.75,
+ "best_val_f1": 0.6288,
+ "test_lesion": {
+  "precision": 0.6858,
+  "recall": 0.6542,
+  "f1": 0.6696
+ },
+ "test_count_r": 0.8783,
+ "hayashi_cuts_fit": [
+  13,
+  69,
+  121
+ ],
+ "hayashi_cuts_train_acc": 0.612,
+ "test_grade": {
+  "fit_exact": 0.6016,
+  "fit_within1": 0.9844,
+  "lit_exact": 0.2734,
+  "count_vs_level_spearman": 0.5324
+ }
+}

@@ -78,6 +78,7 @@ skinlens/
     indicators.py              8 項指標演算法
     chromophore.py             黑色素 / 血紅素分離 (Tsumura 1999)、反光遮罩
     wrinkle_seg.py             AI 皺紋分割推論 (ONNX Runtime，CPU)
+    acne_seg.py                AI 痘痘偵測推論 (ONNX Runtime，CPU) 與 Hayashi 痤瘡分級換算
     knowledge.py               指標意義、原因、依嚴重度的建議、就醫提醒
   templates/  static/          前端 (Bootstrap + jQuery)
     static/js/capture.js       網頁拍照流程 (語音引導、睜眼影格、閉眼連拍、側臉)
@@ -97,6 +98,9 @@ scripts/
   train_wrinkle_seg.py         U-Net 皺紋分割訓練與評分 (GPU)
   export_wrinkle_onnx.py       U-Net 轉成 ONNX 給網站用 → models/wrinkle_seg.onnx
   eval_wrinkle_score.py        皺紋分數準確度比較 (AI 分割 vs. 分數模型 vs. 基準線)
+  prepare_acne.py              痘痘偵測資料準備 (ACNE04 照片 + Acne04-v2 逐顆標註)
+  train_acne_seg.py            痘痘偵測 U-Net 訓練與評分 (逐顆 F1、Hayashi 等級一致率)
+  export_acne_onnx.py          痘痘 U-Net 轉 ONNX → models/acne_seg.onnx / .json
   build_norms.py               族群常模：FFHQ + FFHQ-Aging 年齡 / 性別標籤 → models/norms.json
   migrate_sqlite.py            舊版 SQLite 資料轉移到 MongoDB
   train_cnn.py                 第二階段 CNN (資料多時再用)
@@ -152,7 +156,7 @@ docs/                          架構圖 (draw.io) 與產生腳本
 | 紋理 | 凸起、凹陷造成的明暗變化 | 高解析度 log 亮度 → 帶通 DoG 0.25–1 mm (用瞳距 63 mm 換算像素)，殘差標準差；另記雜訊強度參考值給校正模型 | 只看兩頰 |
 | 毛孔 | 比周圍暗、呈圓形 | 色素分離的光照 / 凹凸成分 (雀斑、痘印不會被當毛孔)，多尺度 LoG (半徑 0.15 / 0.25 / 0.4 mm)，每平方公分個數 | 兩頰 + 鼻 |
 | 棕色斑 | 交叉偏振光，RBX 的棕色 (黑色素) 通道 | Tsumura 黑色素圖：大片色素沉澱 + 局部色斑；排除反光與凹摺陰影 | 額頭、眉間、鼻、兩頰 |
-| 紅色區 | 交叉偏振光，RBX 的紅色 (血紅素) 通道 | Tsumura 血紅素圖：大片泛紅、局部紅點、血管線條；排除反光與眼皮 | 額頭、眉間、鼻、兩頰 |
+| 紅色區 | 交叉偏振光，RBX 的紅色 (血紅素) 通道 | Tsumura 血紅素圖：大片泛紅、血管線條；**痘痘用 AI (ACNE04 訓練的 U-Net) 逐顆找出、左右半臉分開數 → Hayashi 痤瘡分級**；嚴重度取「紅色區面積」與「Hayashi」較嚴重的 | 泛紅：額頭、眉間、鼻、兩頰；痘痘：整張臉的皮膚 |
 | 紫外線色斑 | UV 光下表皮黑色素吸收 UV 變暗 | 需要使用者另外用 365nm UV 燈拍 (實驗性) | 額頭 + 兩頰 |
 | 紫質 | UV 光下痤瘡桿菌代謝物發橘紅色螢光 | 需要 365nm UV 燈 (實驗性) | T 字部位 |
 
@@ -186,7 +190,7 @@ VISIA 用拍攝艙固定燈光、頭部位置與相機；手機做不到，改�
 |---|---|---|---|
 | 皺紋 | U-Net | FFHQ-Wrinkle 人工遮罩，測試組 100 張 | 分數誤差 10.46 (基準線 21.32)、皺紋量相關 r 0.867、Dice 0.618 |
 | 斑點 | 族群校準 | Roboflow：痘疤色素沉澱 327 個框、痘疤 119 個框、雀斑 491 個框 | 痘疤類找到率 87–95% (亂猜 51–60%)，集中度 3.3–3.6×；**雀斑集中度 0.6–0.8× (漏抓)** |
-| 紅色區 | 族群校準 | Roboflow：丘疹 158 個框、膿皰 79 個框 | 找到率 79–80% (亂猜 33–37%)，集中度 2.6–3.1× |
+| 紅色區 | 族群校準 (面積) / **Hayashi** (痘痘數) | ACNE04 + Acne04-v2 測試組 128 張 (專家逐顆標註)；Roboflow 丘疹、膿皰 | **痘痘 AI 逐顆 F1 0.670 (找到率 65%、正確率 69%)**，痘痘數和專家相關 0.88，Hayashi 等級差一級以內 98%；同一分析範圍的演算法 F1 只有 0.222 |
 | 棕色斑 | 族群校準 | Roboflow：整張分類 (正常 55 張 vs 色斑 212 張) | AUC 0.626 (偏弱) |
 | 紋理 | 族群校準 | FFHQ-Aging 年齡標籤 (成年人 1,500 張) | 和年齡層排序相關 0.455，扣掉照片清晰度後 0.375 |
 | 毛孔 | 族群校準 | 同上 | 和年齡 0.155，扣掉清晰度後只有 0.07：臉寬 600 px 時毛孔只有 1–2 像素，數到的多半反映照片清晰度 |
@@ -205,6 +209,24 @@ VISIA 用拍攝艙固定燈光、頭部位置與相機；手機做不到，改�
 | 紅色區 | 0.30 | 25.1 | 27% | 66% |
 
 平均差偏大一部分是尺度不同 (我們是「和 FFHQ 族群比」)；臉夠大又清楚的照片只有 12 張，看不出趨勢。
+
+### 痘痘偵測 AI (ACNE04) — `scripts/train_acne_seg.py`
+
+紅色區原本用演算法 (血紅素圖的局部紅點) 數發炎痘痘。**有完整標註、而且訓練出來比演算法準的就用 AI**：
+ACNE04 (Wu et al., ICCV 2019，學術用途免費) 的照片 + Acne04-v2 的專家重新標註 (Gazeau et al., MICCAI 2024，1,204 張、32,443 顆，每顆都標)。
+
+- U-Net + ResNet34 畫出每顆痘痘，連通區塊 = 一顆；照片縮小到約每公釐 5.1 px 訓練 (網站推論時把高解析度臉部縮放到同尺度)，隨機縮放 0.7–1.4 倍
+- 依檔名雜湊切 train 964 / val 112 / test 128；只用 val 挑回合與門檻值，test 最後評一次
+
+| ACNE04 測試組 (同一分析範圍、同樣對答案規則) | 找到率 | 正確率 | F1 | 痘痘數 vs 等級 ρ |
+|---|---|---|---|---|
+| 演算法 (局部紅點) | 34.7% | 16.3% | 0.222 | 0.276 |
+| **AI (U-Net)** | **67.5%** | **61.2%** | **0.642** | **0.387** |
+
+**Hayashi 痤瘡分級** (每半臉發炎痘痘數；文獻 1–5 輕度、6–20 中度、21–50 重度、> 50 極重度)：Acne04-v2 標得比 ACNE04 原始等級細
+(被判中度的照片，專家數出的中位數是 22 顆)，用文獻切點只有 27–32% 和原始等級一致，所以切點用 train 重新校正成 13 / 69 / 121 顆；
+就算痘痘數完全正確，換算等級也只有約 55–61% 一致 (這份資料的上限)。AI 的痘痘數換算後：完全一致 60%、差一級以內 98%。
+報告上依 Hayashi 等級換成 0–100 (等級對齊網站的 5 級，每 20 分一級)，和紅色區面積的分數取較嚴重的。
 
 ### Roboflow 公開資料集 (只評估) — `scripts/download_roboflow.py`、`scripts/eval_roboflow.py`
 
@@ -338,6 +360,10 @@ uv run python scripts/fit_chromophore.py
 uv run python scripts/prepare_wrinkle_seg.py
 uv run --extra train python scripts/train_wrinkle_seg.py
 uv run --extra train python scripts/export_wrinkle_onnx.py
+# AI 痘痘偵測 (ACNE04：https://github.com/xpwu95/LDL ；Acne04-v2 標註：https://github.com/AIpourlapeau/acne04v2)
+uv run python scripts/prepare_acne.py
+uv run --extra train python scripts/train_acne_seg.py
+uv run --extra train python scripts/export_acne_onnx.py
 uv run python scripts/reextract_features.py --workers 16   # 特徵計算幾乎都是 CPU，多核心約快 10 倍 (1,195 張約 3 分鐘)
 # 再到 /admin → 模型訓練
 ```
