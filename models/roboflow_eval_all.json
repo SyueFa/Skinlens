@@ -1,0 +1,70 @@
+{
+ "akash_skin_problems/PIH/spots": {
+  "boxes": 327,
+  "recall": 0.954,
+  "random": 0.599,
+  "coverage": 0.0175,
+  "enrichment": 3.56
+ },
+ "akash_skin_problems/PIH/brown_spots": {
+  "boxes": 327,
+  "recall": 0.434,
+  "random": 0.297,
+  "coverage": 0.0106,
+  "enrichment": 1.43
+ },
+ "akash_skin_problems/freckles/spots": {
+  "boxes": 358,
+  "recall": 0.983,
+  "random": 0.894,
+  "coverage": 0.0128,
+  "enrichment": 0.83
+ },
+ "akash_skin_problems/Melasma/brown_spots": {
+  "boxes": 20,
+  "recall": 0.65,
+  "random": 0.6,
+  "coverage": 0.0197,
+  "enrichment": 1.18
+ },
+ "akash_skin_problems/papule/red_areas": {
+  "boxes": 158,
+  "recall": 0.791,
+  "random": 0.373,
+  "coverage": 0.0416,
+  "enrichment": 3.14
+ },
+ "akash_skin_problems/pustule/red_areas": {
+  "boxes": 79,
+  "recall": 0.797,
+  "random": 0.329,
+  "coverage": 0.0416,
+  "enrichment": 2.64
+ },
+ "facial_skin/acne scar/spots": {
+  "boxes": 119,
+  "recall": 0.874,
+  "random": 0.513,
+  "coverage": 0.0194,
+  "enrichment": 3.26
+ },
+ "facial_skin/freckle/spots": {
+  "boxes": 133,
+  "recall": 0.962,
+  "random": 0.97,
+  "coverage": 0.0135,
+  "enrichment": 0.55
+ },
+ "facial_skin/dark spot/spots": {
+  "boxes": 6,
+  "recall": 0.833,
+  "random": 0.167,
+  "coverage": 0.0151,
+  "enrichment": 3.38
+ },
+ "pigmentation_cls/auc": {
+  "auc": 0.626,
+  "n_pigment": 212,
+  "n_normal": 55
+ }
+}
