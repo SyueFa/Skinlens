@@ -1,7 +1,7 @@
 window.SL = window.SL || {};
 
 SL.apiMock = function () {
-  var P = SL.config.storagePrefix, STORE = P + "records.v2", HIDE = P + "hidden.v1", LEGACY = P + "records.v1";
+  var P = SL.config.storagePrefix, STORE = P + "records.v3", HIDE = P + "hidden.v1", LEGACY = P + "records.v1";
   var KEYS = SL.contract.KEYS;
   var SPAN = [[30, 70], [15, 45], [12, 40], [70, 96], [4, 26], [38, 76]], BASE = [52, 28, 22, 88, 9, 62];
   var MAP = { spots: [[36, 32], [58, 24], [70, 44], [40, 58], [66, 62], [52, 72]], redAreas: [[28, 54], [74, 52], [50, 40]], pores: [[50, 54], [45, 60], [55, 60], [36, 50], [64, 50]] };
@@ -20,7 +20,8 @@ SL.apiMock = function () {
   function overallOf(v) { return Math.round(100 - v.reduce(function (a, b) { return a + b; }, 0) / v.length * .83); }
   function clampV(i, x) { return Math.round(Math.max(SPAN[i][0], Math.min(SPAN[i][1], x))); }
   function rnd(seed) { seed = seed >>> 0 || 1; return function () { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
-  function toScores(v) { var o = {}; KEYS.forEach(function (k, i) { o[k] = v[i]; }); return o; }
+  // v 是「明顯程度」(越高越明顯，決定等級)；對外的分數和後端一樣是越高越好 = 100 − v
+  function toScores(v) { var o = {}; KEYS.forEach(function (k, i) { o[k] = 100 - v[i]; }); return o; }
 
   function seedRecord(r) { return { id: r.id, takenAt: r.takenAt, source: r.source, note: r.note, unevenLight: r.unevenLight, overall: overallOf(r.v), scores: toScores(r.v) }; }
 
@@ -42,7 +43,7 @@ SL.apiMock = function () {
 
   function build(v, source, light) {
     var id = "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ind = {};
-    KEYS.forEach(function (k, i) { ind[k] = { score: v[i], level: lvOf(v[i]) }; });
+    KEYS.forEach(function (k, i) { ind[k] = { score: 100 - v[i], level: lvOf(v[i]) }; });
     var n = { spots: Math.max(1, Math.min(6, Math.round(v[0] / 9))), redAreas: Math.max(1, Math.min(3, Math.round(v[5] / 20))), pores: Math.max(1, Math.min(5, Math.round(v[3] / 18))) };
     var raw = {
       id: id, takenAt: new Date().toISOString(), source: source, demo: true, overall: overallOf(v), indicators: ind, lighting: light,
@@ -203,5 +204,5 @@ SL.apiMock = function () {
     })()
   };
 
-  function toScoresLv(v) { var o = {}; KEYS.forEach(function (k, i) { o[k] = { score: v[i], level: lvOf(v[i]) }; }); return o; }
+  function toScoresLv(v) { var o = {}; KEYS.forEach(function (k, i) { o[k] = { score: 100 - v[i], level: lvOf(v[i]) }; }); return o; }
 };

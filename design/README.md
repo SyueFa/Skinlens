@@ -23,25 +23,27 @@ PROXY=http://localhost:5000 node design/web-prototype/tools/dev-server.js
 
 ## 和現有後端的對接
 
+前後端已定案的規則 (分數方向、照片保存、拍照流程、API 欄位) 見 [`docs/規則.md`](../docs/規則.md)。
+
 原型透過 `web-prototype/src/js/api/flask.js` 直接使用現有的 `skinlens/routes/api.py`，後端不需要修改：
 
 | 原型的動作 | 對應的 Flask API | 轉接時的處理 |
 |---|---|---|
-| 分析 | `POST /api/analyze` | 相機拍攝：閉眼照 → `file`、正臉 → `frames`、左右轉 → `sides`；相簿上傳：照片 → `file` |
-| 報告 | 同上的回應 | `severity` 當指標分數（越高越明顯），`level` 直接沿用；`quality.warnings` 顯示為拍攝品質提醒；各指標的 `overlay` 顯示在「問題在哪裡」 |
-| 儲存 | （分析時自動存） | 已登入：報告頁直接顯示「已存到我的紀錄」；未登入：按鈕導向原型的登入頁 |
-| 我的紀錄 | `GET /api/history` | `scores` 是 100 − severity，轉回 severity；`device` 與 `lighting` 組成說明文字 |
+| 分析 | `POST /api/analyze` | 相機拍攝：閉眼照 → `file`、正臉 → `frames`、左右轉 → `sides`、`device` (從瀏覽器推測)；相簿上傳：照片 → `file`。都帶 `source` (`camera` / `photo`)。光線用 `quality.light_uneven`、`light_brighter_side`、`light_lr_stops` |
+| 報告 | 同上的回應 | 指標分數用後端的 `score`（0–100，越高越好，前端不換算），`level` 直接沿用；`quality.warnings` 顯示為拍攝品質提醒；各指標的 `overlay` 顯示在「問題在哪裡」 |
+| 儲存 | `POST /api/history`（`token` = 分析回傳的 `save_token`、`file` = 當初那張照片） | 分析時後端不存任何東西；會員按「儲存到我的紀錄」才存（含原圖）。未登入：按鈕導向原型的登入頁 |
+| 我的紀錄 | `GET /api/history` | `scores` 是 0–100 分（越高越好），直接用；`device` (沒有時用 `source`)、`lighting`、`uneven_light` 組成說明文字。UV 光源的紀錄沒有 6 項指標，略過不顯示 |
 | 刪除 | `DELETE /api/history/<aid>` | 不變 |
 | 聯絡表單 | （沒有） | 隱藏表單，只顯示信箱（「問題與聯絡」合併成一頁） |
 | 登入／註冊／登出 | `POST /api/auth/login`、`/register`、`/logout`，`GET /api/auth/me` | 回應的 `user` 經 `contract.user()` 驗證；右上角顯示頭像與名稱 |
 | 基本資料 | `PUT /api/auth/profile` | 傳 `age`／`gender`／`skin_type` |
-| 頭像、名稱、修改密碼 | **需要後端新增**，規格見下方 | 後端回傳的 `user` 有 `avatar` 欄位（值可為 `null`）時才顯示這三項 |
+| 頭像、名稱、修改密碼 | `PUT /api/auth/profile` (`name`)、`PUT /api/auth/password`、`PUT`/`DELETE`/`GET /api/auth/avatar` | 後端回傳的 `user` 有 `avatar` 欄位（值可為 `null`）時才顯示這三項 (已實作，見下方) |
 
 任何請求回 401（例如在別的裝置改了密碼，舊的登入就會失效）時，原型會清掉登入狀態、提示「登入已過期」，在帳號頁時自動轉到登入頁，登入後回到原本的頁面。若 `apiBase` 設成另一個網域，後端回傳的相對網址（頭像、`overlay`）會自動補上該網域，但 session cookie 需要 `SameSite=None; Secure` 才能跨站送出。
 
-### 需要後端新增的帳號 API
+### 帳號 API (已實作：`skinlens/auth.py`，測試 `tests/test_account.py`)
 
-前端（原型與 Flask 網站的帳號頁）都已做好，後端加上以下端點並在 `public_user()` 回傳 `avatar` 欄位後就會自動開放。
+原型與 Flask 網站的帳號頁共用這組端點；`public_user()` 一律回傳 `avatar` 欄位，所以兩邊都會開放名稱、密碼、頭像設定。
 
 | 端點 | 請求 | 成功回應 | 錯誤 |
 |---|---|---|---|
@@ -57,6 +59,6 @@ PROXY=http://localhost:5000 node design/web-prototype/tools/dev-server.js
 - 改密碼後，其他裝置的登入應失效（例如 session 記錄密碼版本）；改密碼的這台維持登入
 - 錯誤一律回 `{error: "給使用者看的中文訊息"}`，前端直接顯示
 
-另附一份可直接套用的參考實作（`backend-account-api.patch`，含測試），由後端評估是否採用。
+頭像存在 `data/avatars/<會員 id>.jpg` (不進 git)；`PUT /api/auth/profile` 只改有傳的欄位，年齡、性別、膚質傳空字串或 `null` 代表清除。
 
 `config.js` 的 `apiStyle` 設成 `"spec"` 時，改用 [`web-prototype/docs/API.md`](web-prototype/docs/API.md) 定義的端點（`http.js`），給之後想重新設計 API 時使用。

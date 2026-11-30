@@ -79,8 +79,11 @@ def run():
     for _ in range(2):
         r = c.post("/api/analyze", data={"file": (open(FACE, "rb"), "face.jpg")})
         d = r.get_json()
-        check(r.status_code == 200 and d["saved_to_history"] and d["analysis_id"], "登入分析 → 存入紀錄")
-        ids.append(d["analysis_id"])
+        check(r.status_code == 200 and not d["saved_to_history"] and d["can_save"] and d["save_token"],
+              "登入分析 → 先不存，給儲存用的簽章")
+        s = c.post("/api/history", data={"token": d["save_token"], "file": (open(FACE, "rb"), "face.jpg")})
+        check(s.status_code == 201, "按「存到我的紀錄」→ 存入")
+        ids.append(s.get_json()["id"])
     h = c.get("/api/history").get_json()
     check(len(h) == 2 and "wrinkles" in h[0]["scores"], f"紀錄列表 2 筆 ({len(h)})")
     det = c.get(f"/api/history/{ids[0]}").get_json()

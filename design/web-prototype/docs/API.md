@@ -120,12 +120,12 @@
   "demo": false,
   "overall": 64,
   "indicators": {
-    "spots":      { "score": 52, "level": 2 },
-    "wrinkles":   { "score": 28, "level": 1 },
-    "texture":    { "score": 22, "level": 1 },
-    "pores":      { "score": 88, "level": 4 },
-    "brownSpots": { "score": 9,  "level": 0 },
-    "redAreas":   { "score": 62, "level": 3 }
+    "spots":      { "score": 48, "level": 2 },
+    "wrinkles":   { "score": 72, "level": 1 },
+    "texture":    { "score": 78, "level": 1 },
+    "pores":      { "score": 12, "level": 4 },
+    "brownSpots": { "score": 91, "level": 0 },
+    "redAreas":   { "score": 38, "level": 3 }
   },
   "lighting": { "uneven": true, "brighterSide": "left", "stops": 1.4 },
   "regions": {
@@ -143,14 +143,14 @@
 | `source` | `camera` \| `photo` | 會顯示為「iPhone 前鏡頭」或「相簿照片」 |
 | `demo` | boolean | `true` 時，報告會標示「示範分數」。正式模型請給 `false` |
 | `overall` | 0–100 | 整體分數，**越高越好** |
-| `indicators.*.score` | 0–100 | 該指標的明顯程度，**越高代表問題越明顯** |
+| `indicators.*.score` | 0–100 | 該指標的分數，**越高越好** (和整體分數同方向；後端算好，前端不換算) |
 | `indicators.*.level` | 0–4 | 0 優良、1 輕微、2 中等、3 明顯、4 嚴重。顏色和文字由前端決定。level ≥ 3 會算進「有 N 項要注意」 |
 | `lighting.uneven` | boolean | `true` 時，顯示「光線不太均勻」警告和重拍按鈕 |
 | `lighting.brighterSide` | `left` \| `right` | 指的是**照片畫面**的左右，不是使用者臉的左右 |
 | `lighting.stops` | number | 兩側亮度差幾級，前端直接顯示這個數字 |
 | `regions.*` | `[x, y][]` | 問題位置。座標是臉部示意圖上的百分比（0–100，原點在左上），每種最多 12 點。只標示額頭、鼻子、兩頰 |
 
-模擬資料目前用的 level 門檻是 `<15 / <35 / <55 / <75 / 其餘`，`overall = 100 − 平均分 × 0.83`。這只是示範，正式的換算方式由模型端決定。
+模擬資料的 level 依「明顯程度」(= 100 − score) 切：`<15 / <35 / <55 / <75 / 其餘`，`overall = 100 − 平均明顯程度 × 0.83`。這只是示範；Flask 後端的分數與等級由模型端算好 (`score` = 100 − 嚴重度，每 20 分一級)。
 
 ### Record
 
@@ -162,7 +162,7 @@
   "note": "iPhone · 自然光",
   "unevenLight": false,
   "overall": 64,
-  "scores": { "spots": 52, "wrinkles": 28, "texture": 22, "pores": 88, "brownSpots": 9, "redAreas": 62 }
+  "scores": { "spots": 48, "wrinkles": 72, "texture": 78, "pores": 12, "brownSpots": 91, "redAreas": 38 }
 }
 ```
 

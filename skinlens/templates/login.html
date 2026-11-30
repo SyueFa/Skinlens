@@ -5,7 +5,7 @@
   <div class="sl-card p-4">
     <h1 class="h4 fw-bold mb-1">{{ '登入 SkinLens' if mode == 'login' else '建立免費帳號' }}</h1>
     <p class="small text-body-secondary mb-4">
-      {% if mode == 'login' %}登入後每次分析都會保存，可以比較保養前後的變化。
+      {% if mode == 'login' %}登入後可以把分析存到我的紀錄，比較保養前後的變化。
       {% else %}註冊後可以保存分析紀錄、看趨勢圖，也能隨時刪除自己的資料。{% endif %}
     </p>
     <form id="auth-form" novalidate>
