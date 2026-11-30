@@ -1,0 +1,88 @@
+{
+ "adopted_rule": "和痘痘 AI 偵測範圍距離 ≤ 5 mm → 痘疤類，其餘 → 其他斑點 (距離放更寬分數更高，但那是資料偏差：雀斑框多在沒長痘痘的人臉上)",
+ "adopted_mm": 5.0,
+ "ai_overlap_by_mm": {
+  "0.0": {
+   "train": 0.5734,
+   "valid": 0.5704,
+   "valid_scar_acc": 0.1448,
+   "valid_freckle_acc": 0.996
+  },
+  "1.0": {
+   "train": 0.5807,
+   "valid": 0.5781,
+   "valid_scar_acc": 0.1609,
+   "valid_freckle_acc": 0.9953
+  },
+  "2.0": {
+   "train": 0.587,
+   "valid": 0.5885,
+   "valid_scar_acc": 0.1823,
+   "valid_freckle_acc": 0.9947
+  },
+  "3.0": {
+   "train": 0.5927,
+   "valid": 0.6,
+   "valid_scar_acc": 0.2064,
+   "valid_freckle_acc": 0.9937
+  },
+  "4.0": {
+   "train": 0.6064,
+   "valid": 0.6106,
+   "valid_scar_acc": 0.2279,
+   "valid_freckle_acc": 0.9933
+  },
+  "5.0": {
+   "train": 0.6149,
+   "valid": 0.6275,
+   "valid_scar_acc": 0.2627,
+   "valid_freckle_acc": 0.9923
+  },
+  "6.0": {
+   "train": 0.6256,
+   "valid": 0.645,
+   "valid_scar_acc": 0.3003,
+   "valid_freckle_acc": 0.9896
+  },
+  "8.0": {
+   "train": 0.6443,
+   "valid": 0.6637,
+   "valid_scar_acc": 0.3405,
+   "valid_freckle_acc": 0.987
+  },
+  "10.0": {
+   "train": 0.6627,
+   "valid": 0.6899,
+   "valid_scar_acc": 0.3941,
+   "valid_freckle_acc": 0.9856
+  },
+  "12.0": {
+   "train": 0.6822,
+   "valid": 0.6989,
+   "valid_scar_acc": 0.4155,
+   "valid_freckle_acc": 0.9823
+  },
+  "15.0": {
+   "train": 0.7109,
+   "valid": 0.7204,
+   "valid_scar_acc": 0.4638,
+   "valid_freckle_acc": 0.9769
+  }
+ },
+ "size_rule": "紅色 → 痘疤類；棕色直徑 ≤ freckle_max_mm → 雀斑 (對照，接近亂猜)",
+ "freckle_max_mm": 2.2,
+ "train": {
+  "n": 7822,
+  "balanced_acc": 0.5773,
+  "scar_acc": 0.5695,
+  "freckle_acc": 0.5852
+ },
+ "valid": {
+  "n": 3366,
+  "balanced_acc": 0.5206,
+  "scar_acc": 0.4584,
+  "freckle_acc": 0.5827
+ },
+ "valid_color_only": 0.474,
+ "source": "Roboflow akash_skin_problems (PIH, freckles) + facial_skin (acne scar, freckle)"
+}
