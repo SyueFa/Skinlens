@@ -103,7 +103,10 @@ const SL = (() => {
               ${q.device ? ` · 裝置：${esc(q.device)}` : ""}
             </div>
             ${data.saved_to_history ? `<div class="small mt-2"><i class="bi bi-check2-circle text-success"></i> 已存到 <a href="/history">我的紀錄</a></div>` : ""}
-            ${data.saved_to_history === false && !window.CURRENT_USER ? `<div class="small mt-2 text-body-secondary"><i class="bi bi-info-circle"></i> <a href="/register">註冊會員</a>就能保存每次結果、追蹤保養前後變化</div>` : ""}
+            ${data.can_save && opts.photo ? `<div class="small mt-2 d-flex flex-wrap align-items-center gap-2" id="save-box">
+              <button class="btn btn-sm btn-primary" id="save-history" type="button"><i class="bi bi-bookmark-plus"></i> 存到我的紀錄</button>
+              <span class="text-body-secondary">存了才會保留這次的分數和照片 (原圖)，方便比較前後變化，可以隨時刪除；不存就不會留下任何資料</span></div>` : ""}
+            ${data.saved_to_history === false && !data.can_save && !window.CURRENT_USER ? `<div class="small mt-2 text-body-secondary"><i class="bi bi-info-circle"></i> <a href="/register">註冊會員</a>就能把結果存下來、追蹤保養前後變化</div>` : ""}
           </div>
         </div>
         ${warnings.map(w => `<div class="alert alert-warning py-2 px-3 mt-3 mb-0 small"><i class="bi bi-exclamation-triangle"></i> ${esc(w)}</div>`).join("")}
@@ -210,6 +213,22 @@ const SL = (() => {
       $root.find(`#side-img-${si}`).attr("src", key === "original" ? s.original : s.overlays[key]);
       $root.find(`[data-side=${si}]`).removeClass("btn-secondary").addClass("btn-outline-secondary");
       $b.addClass("btn-secondary").removeClass("btn-outline-secondary");
+    });
+    // 存到我的紀錄：送回分析時拿到的簽章 (save_token) 與當初那張照片，伺服器驗證後才寫入
+    $root.on("click", "#save-history", function () {
+      const $b = $(this).prop("disabled", true).html('<span class="spinner-border spinner-border-sm"></span> 儲存中…');
+      const fd = new FormData();
+      fd.append("token", data.save_token);
+      fd.append("file", opts.photo, "photo.jpg");
+      $.ajax({url: "/api/history", method: "POST", data: fd, processData: false, contentType: false, dataType: "json"})
+        .done(() => {
+          $("#save-box").html('<i class="bi bi-check2-circle text-success"></i> 已存到 <a href="/history">我的紀錄</a>');
+          toast("已存到我的紀錄");
+        })
+        .fail(xhr => {
+          $b.prop("disabled", false).html('<i class="bi bi-bookmark-plus"></i> 存到我的紀錄');
+          toast(xhr.responseJSON?.error || "沒有儲存成功，請再試一次", "danger");
+        });
     });
     $root.on("click", ".sl-ind-tile", e => {
       const key = $(e.currentTarget).data("key");

@@ -61,7 +61,7 @@
     var rows = KEYS.map(function (k, i) { return [C.indicators[i].name, a.scores[k], b.scores[k], b.scores[k] - a.scores[k]]; })
       .sort(function (x, y) { return Math.abs(y[3]) - Math.abs(x[3]); }).slice(0, 3);
     ui.fill($("delta"), rows.map(function (r) {
-      var c = chg(r[3], true);
+      var c = chg(r[3], false);
       return ui.mk("div", null, [ui.mk("span", { text: r[0] }), ui.mk("span", { class: "sub num", text: r[1] + " → " + r[2] }), ui.mk("span", { class: "chg " + c[0], text: c[1] })]);
     }));
   }
@@ -174,7 +174,7 @@
       ui.mk("p", { class: "sub", style: "margin-bottom:12px", text: a.note + " → " + b.note }),
       ui.mk("div", { class: "tbl-wrap" }, [ui.mk("table", { class: "tbl" }, [
         ui.mk("thead", null, [ui.mk("tr", null, [ui.mk("th", { text: "指標" }), ui.mk("th", { class: "num", text: ui.fmt.day(a.takenAt) }), ui.mk("th", { class: "num", text: ui.fmt.day(b.takenAt) }), ui.mk("th", { text: "變化" })])]),
-        ui.mk("tbody", null, [row("整體分數", Math.round(a.overall), Math.round(b.overall), oc)].concat(KEYS.map(function (k, i) { return row(C.indicators[i].name, a.scores[k], b.scores[k], chg(b.scores[k] - a.scores[k], true)); })))
+        ui.mk("tbody", null, [row("整體分數", Math.round(a.overall), Math.round(b.overall), oc)].concat(KEYS.map(function (k, i) { return row(C.indicators[i].name, a.scores[k], b.scores[k], chg(b.scores[k] - a.scores[k], false)); })))
       ])]),
       a.note !== b.note ? ui.mk("div", { class: "note" }, [ui.mk("b", { text: "光源不同" }), "兩次的拍攝光線不一樣，斑點與紅色區的差異可能來自光線，不一定是膚況改變。"]) : null
     ]);

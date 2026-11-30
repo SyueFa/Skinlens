@@ -8,7 +8,8 @@ import numpy as np
 import json
 from datetime import datetime
 from pathlib import Path
-from ..config import UPLOAD_DIR, PROC_DIR, HISTORY_DIR, CONSENT_SAVE_DIR, BASE_DIR
+from itsdangerous import URLSafeTimedSerializer
+from ..config import UPLOAD_DIR, PROC_DIR, HISTORY_DIR, CONSENT_SAVE_DIR, BASE_DIR, SECRET_KEY
 from ..db import subjects, images, analyses, now
 from ..analysis.preprocess import load_image, preprocess, apply_color, device_model
 from ..analysis import color
@@ -19,6 +20,10 @@ from ..analysis.knowledge import (INDICATORS as KB, GENERAL_TIPS, DISCLAIMER, RE
 from . import trainer
 
 IMAGE_KEYS = ("original", "preprocessed", "regions_preview")
+# 存到我的紀錄 (固定規則，見 docs/規則.md)：分析時伺服器什麼都不留，把要存的內容簽章後交給前端；
+# 會員按「存到我的紀錄」時連同原圖送回 (POST /api/history)，驗證簽章、會員、照片雜湊都對才寫入。
+SAVE_TOKEN_MAX_AGE = 3600          # 分析後 1 小時內可以儲存
+_signer = URLSafeTimedSerializer(SECRET_KEY, salt="skinlens-save-analysis")
 EXPERIMENTAL = {"uv_spots", "porphyrins"}     # 需要 365nm UV 燈，尚未校準也沒有人工標註
 # 側臉補充分析：魚尾紋 (皺紋) 與外側臉頰；臉要轉超過這個程度 (鼻尖離中線 |比例 − 0.5|) 才算側臉
 SIDE_INDICATORS = {"wrinkles": detect_wrinkles, "spots": detect_spots,
@@ -113,6 +118,8 @@ def extract(data: bytes, lighting="standard", frames=None, device=None, frame_pp
         pp["quality"]["ok"] = False
     light = pp["light"]
     pp["quality"]["light_lr_stops"] = round(light["lr_stops"], 2)
+    pp["quality"]["light_brighter_side"] = light.get("brighter_side")
+    pp["quality"]["light_uneven"] = bool(light["lr_stops"] > LIGHT_WARN_STOPS)
     pp["quality"]["light_range_stops"] = round(light["range_stops"], 2)
     if light["lr_stops"] > LIGHT_WARN_STOPS:
         pp["quality"]["warnings"].append(
@@ -402,8 +409,9 @@ def save_capture_local(data, frames, sides, pp, results, report, device, bursts=
 
 
 def analyze(data: bytes, lighting="standard", age=None, gender=None, skin_type=None, consent=False, user=None,
-            frames=None, device=None, sides=None, capture=None, bursts=None):
+            frames=None, device=None, sides=None, capture=None, bursts=None, source=None):
     """網站上傳分析。會員 → 存入歷史紀錄；勾選同意 → 照片另存訓練資料池。
+    source：camera (網頁相機拍的) / photo (相簿上傳)，存進紀錄給前端顯示。
     frames：網頁拍照流程的睜眼影格，用來校色閉眼照片。sides：左、右轉的側臉照片 (補充分析)。
     capture：拍照流程記錄的拍攝方式 (真正拍照 / 影片畫面) 與解析度，存進照片品質資訊。
     bursts：同一次連拍的其他正臉照片 (data 是第一張)。有給就每張各自分析、取中位數 (combine_burst)。"""
@@ -437,20 +445,61 @@ def analyze(data: bytes, lighting="standard", age=None, gender=None, skin_type=N
     elif consent:
         image_id = store_training_image(data, pp, feats, lighting,
                                         subject_info={"age": age, "gender": gender, "skin_type": skin_type})
+    doc = {"lighting": lighting, "age": age, "gender": gender, "skin_type": skin_type, "device": pp["quality"]["device"],
+           "source": source, "light_uneven": pp["quality"].get("light_uneven", False),
+           "overall_score": report["overall_score"], "summary": report["summary"],
+           "results": {k: {"severity": r["severity"], "raw": r["raw"], "count": r["count"], "source": r["source"]}
+                       for k, r in results.items()},
+           "model_version": "model" if any(r["source"] in ("model", "ai_seg") for r in results.values()) else "heuristic",
+           "report": strip_images(report)}
     analysis_id = None
-    if user or consent:
-        doc = {"user_id": user["_id"] if user else None, "image_id": image_id, "lighting": lighting,
-               "age": age, "gender": gender, "skin_type": skin_type, "device": pp["quality"]["device"],
-               "overall_score": report["overall_score"], "summary": report["summary"],
-               "results": {k: {"severity": r["severity"], "raw": r["raw"], "count": r["count"], "source": r["source"]}
-                           for k, r in results.items()},
-               "model_version": "model" if any(r["source"] in ("model", "ai_seg") for r in results.values()) else "heuristic",
-               "report": strip_images(report), "created_at": now()}
-        analysis_id = analyses.insert_one(doc).inserted_id
-        if user:
-            thumb = HISTORY_DIR / f"{analysis_id}.jpg"
-            cv2.imwrite(str(thumb), pp["face"], [cv2.IMWRITE_JPEG_QUALITY, 85])
-            analyses.update_one({"_id": analysis_id}, {"$set": {"thumb_path": str(thumb)}})
+    if consent:                               # 同意提供訓練資料 (匿名)：照片在訓練資料池，這筆分析不算任何人的紀錄
+        analysis_id = analyses.insert_one({**doc, "user_id": None, "image_id": image_id, "created_at": now()}).inserted_id
     report["analysis_id"] = str(analysis_id) if analysis_id else None
-    report["saved_to_history"] = bool(user)
+    report["saved_to_history"] = False
+    report["can_save"] = bool(user)           # 會員才能存到我的紀錄；要按「存到我的紀錄」才會存 (含原圖)
+    if user:
+        report["save_token"] = _signer.dumps({"uid": str(user["_id"]), "sha": hashlib.sha256(data).hexdigest(),
+                                              "at": now().isoformat(), "doc": doc})
     return report
+
+
+def read_save_token(token):
+    """驗證 save_token：回傳內容；被竄改回 None，超過時限回 "expired"。"""
+    from itsdangerous import BadSignature, SignatureExpired
+    try:
+        return _signer.loads(token or "", max_age=SAVE_TOKEN_MAX_AGE)
+    except SignatureExpired:
+        return "expired"
+    except BadSignature:
+        return None
+
+
+def save_history(user, data, payload):
+    """會員按「存到我的紀錄」：寫入紀錄、保存原圖 (依 EXIF 轉正後重新存成 JPEG，不留 EXIF / GPS) 與臉部縮圖。
+    同一次分析重複按只存一筆。回傳紀錄 _id。"""
+    found = analyses.find_one({"user_id": user["_id"], "photo_sha": payload["sha"], "analyzed_at": payload["at"]}, {"_id": 1})
+    if found:
+        return found["_id"]
+    aid = analyses.insert_one({**payload["doc"], "user_id": user["_id"], "image_id": None, "photo_sha": payload["sha"],
+                               "analyzed_at": payload["at"], "created_at": datetime.fromisoformat(payload["at"])}).inserted_id
+    img = load_image(data)
+    photo = HISTORY_DIR / f"{aid}_photo.jpg"
+    cv2.imwrite(str(photo), img, [cv2.IMWRITE_JPEG_QUALITY, 95])
+    upd = {"photo_path": str(photo)}
+    try:
+        thumb = HISTORY_DIR / f"{aid}.jpg"
+        cv2.imwrite(str(thumb), preprocess(img)["face"], [cv2.IMWRITE_JPEG_QUALITY, 85])
+        upd["thumb_path"] = str(thumb)
+    except ValueError:
+        pass                                  # 縮圖做不出來 (理論上分析時找得到臉就做得出來) 也不影響紀錄
+    analyses.update_one({"_id": aid}, {"$set": upd})
+    return aid
+
+
+def delete_analysis(a):
+    """刪除一筆紀錄和它的照片 (原圖、縮圖)。"""
+    for k in ("thumb_path", "photo_path"):
+        if a.get(k):
+            Path(a[k]).unlink(missing_ok=True)
+    analyses.delete_one({"_id": a["_id"]})
