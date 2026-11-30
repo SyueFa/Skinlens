@@ -115,7 +115,7 @@
             </svg>
             <div><span class="sub" style="font-size: 0.7647rem">整體分數（越高越好）</span><div class="verdict" id="repVerdict">中等，有 2 項要注意</div><p class="sub" id="repDetail">最需要注意：毛孔、紅色區<br>狀況好：棕色斑、紋理</p></div>
           </div>
-          <div class="warn" id="repWarn"><b id="repWarnTitle">光線不太均勻</b><p id="repWarnText">畫面左側比另一側亮約 1.4 級，斑點與紅色區的結果可能偏高。面向窗戶重拍會更準。</p><a href="#capture">重新拍攝 →</a></div>
+          <div class="warn" id="repWarn"><b id="repWarnTitle">光線不太均勻</b><p id="repWarnText">畫面左側比另一側亮約 1.4 級，斑點與紅色區的分數可能偏低。面向窗戶重拍會更準。</p><a href="#capture">重新拍攝 →</a></div>
           <div class="box">
             <h2>問題在哪裡</h2>
             <div class="seg" role="group" aria-label="選擇指標" id="mapSeg"><span class="thumb" aria-hidden="true"></span><button aria-pressed="false" data-k="none">原圖</button><button aria-pressed="true" data-k="spot">斑點</button><button aria-pressed="false" data-k="red">紅色區</button><button aria-pressed="false" data-k="pore">毛孔</button></div>
@@ -124,8 +124,8 @@
           </div>
         </div>
         <div class="stack stagger">
-          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><h2 style="margin:0;font:600 1.1765rem/1.4706rem var(--font-display)">6 項指標</h2><span class="sub" style="font-size: 0.7647rem">分數越高越好 · 點卡片看說明</span></div>
-          <div class="tiles" id="tiles"></div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><h2 style="margin:0;font:600 1.1765rem/1.4706rem var(--font-display)">6 項指標</h2><span class="sub" style="font-size: 0.7647rem">分數越高越好 · 點各項看建議</span></div>
+          <div class="box" id="repInd"></div>
           <div class="box">
             <h2 style="font-size: 1rem;line-height: 1.2941rem">需要 UV 燈才能量測</h2>
             <div class="row" style="padding-inline:0"><span class="grow">紫外線色斑<small>肉眼還看不到的日曬傷害</small></span><span class="sub">未量測</span></div>
@@ -146,7 +146,6 @@
       <div class="ph"><span class="eye">追蹤變化</span><h1 class="ttl">我的紀錄</h1></div>
       <div class="grid2">
         <div class="stack stagger">
-          <div class="box"><span class="sub" style="font-size: 0.7647rem" id="dLabel"></span><div class="verdict" id="dVerdict"></div><div class="delta" id="delta"></div></div>
           <div class="box">
             <h2 style="font-size: 1rem;line-height: 1.2941rem">整體分數趨勢</h2>
             <p class="sub" id="chartSum" style="margin-bottom:8px"></p>
@@ -155,7 +154,7 @@
           </div>
         </div>
         <div class="stagger">
-          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px"><h2 style="margin:0;font:600 1.1765rem/1.4706rem var(--font-display)" id="recCount">全部紀錄（4）</h2><span class="rec-tools"><span class="sub" style="font-size: 0.7647rem" id="recHint">勾 2 筆來比較</span><button class="txt-btn" id="editBtn" type="button" aria-pressed="false">編輯</button></span></div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px"><h2 style="margin:0;font:600 1.1765rem/1.4706rem var(--font-display)" id="recCount">全部紀錄（4）</h2><span class="rec-tools"><span class="sub" style="font-size: 0.7647rem" id="recHint">點紀錄看詳細，勾 2 筆來比較</span><button class="txt-btn" id="editBtn" type="button" aria-pressed="false">編輯</button></span></div>
           <p class="sub" id="recStatus" role="status" hidden></p>
           <div class="row-list" id="recs"></div>
           <div class="box empty" id="recEmpty" hidden><h2>還沒有紀錄</h2><p class="sub">完成一次分析後，在報告頁按「儲存到我的紀錄」，就能在這裡追蹤變化。</p><a class="btn prominent glass press" href="#capture">開始分析</a></div>
@@ -175,9 +174,8 @@
             <div class="grp" style="border-color:var(--l2)"><b>做得到，但比較不準</b><span class="names">紋理 · 毛孔 · 棕色斑 · 紅色區</span><small>沒有偏振片會殘留油光；毛孔、紋理受照片解析度限制</small></div>
             <div class="grp" style="border-color:var(--l4)"><b>手機做不到</b><span class="names">紫外線色斑 · 紫質</span><small>需要 UV 燈；可用 365nm 手電筒的配件模式</small></div>
           </div>
-          <div class="row-list" id="kList" role="list"></div>
         </div>
-        <div class="box kd" id="kDetail" tabindex="-1"></div>
+        <div class="row-list kn" id="kList"></div>
       </div>
     </div>
   </section>
@@ -304,6 +302,7 @@
 <script src="js/ui/dialogs.js"></script>
 <script src="js/views/capture.js"></script>
 <script src="js/views/analyzing.js"></script>
+<script src="js/views/advice.js"></script>
 <script src="js/views/report.js"></script>
 <script src="js/views/history.js"></script>
 <script src="js/views/knowledge.js"></script>
