@@ -29,16 +29,17 @@
 
 ```
 src/
-  index.html               頁面結構（7 個頁面、對話框、分頁列），沒有任何程式邏輯
+  index.html               頁面結構（9 個畫面、對話框、分頁列），沒有任何程式邏輯
   css/styles.css           所有樣式與設計 token（深淺色、高對比、減少動態效果）
   icons/                   favicon、主畫面圖示、manifest
   js/
-    config.js              apiBase、分析動畫最短時間、localStorage 前綴
+    config.js              apiBase、apiStyle（flask 或 spec）、分析動畫最短時間、localStorage 前綴
     data/content.js        文案與靜態資料：指標名稱、拍攝步驟、指標百科、常見問題
     api/contract.js        資料格式驗證。所有 API 回應都先經過這裡，畫面只會拿到正確的資料
     api/mock.js            模擬後端（localStorage）。回傳格式和真實 API 相同
     api/http.js            真實後端（fetch）。介面和 mock 相同
-    api/index.js           依 apiBase 選用 mock 或 http
+    api/flask.js           接現有 Flask 的 /api/analyze、/api/history、/api/auth/*（預設）
+    api/index.js           apiBase 空白 → mock；apiStyle "flask" → flask.js；"spec" → http.js
     ui/dom.js              共用工具：建立元素、提示訊息、分段控制、日期格式、計時器；以及共用狀態 SL.state
     ui/dialogs.js          比較面板、確認對話框、焦點限制
     ui/visuals.js          純視覺：流動背景、WebGL 玻璃大字、Chrome 折射。和資料無關，可以整個拿掉
@@ -47,8 +48,9 @@ src/
     views/report.js        報告渲染、問題位置、儲存紀錄
     views/history.js       紀錄列表、比較、趨勢圖、編輯刪除、載入與錯誤狀態
     views/knowledge.js     指標百科
-    views/faq.js           常見問題、聯絡表單
-    app.js                 路由（#home、#capture…）、選單、外觀設定、重設範例
+    views/faq.js           問題與聯絡（同一頁）
+    views/account.js       登入、註冊、帳號設定（頭像、名稱、基本資料、密碼）、右上角帳號按鈕
+    app.js                 路由（#home、#capture、#login、#account…）、頂部導覽與分頁列的滑塊、選單、外觀設定、重設範例
 docs/API.md                API 規格
 tools/dev-server.js        開發用伺服器 + 參考 API（資料存在記憶體）
 build.py                   產生 dist/
