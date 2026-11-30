@@ -184,11 +184,13 @@ def main():
     ap.add_argument("--resume", action="store_true", help="預訓練從上次存檔接著跑")
     ap.add_argument("--init", help="第 2 階段：從這個權重開始微調 (例如 models/wrinkle_seg_pretrain.pt)")
     ap.add_argument("--tag", default="", help="輸出檔名加上 _<tag>，不覆蓋網站正在用的模型")
+    ap.add_argument("--seed", type=int, default=0, help="亂數種子 (換種子重複訓練，看結果是不是運氣)")
+    ap.add_argument("--pos-weight", type=float, default=10.0, help="BCE 裡皺紋像素的權重 (皺紋只占約 1%% 像素)")
     a = ap.parse_args()
     if not torch.cuda.is_available():
         sys.exit("找不到 CUDA GPU (預期使用本機 RTX 5090)")
     dev = "cuda"
-    random.seed(0); np.random.seed(0); torch.manual_seed(0)
+    random.seed(a.seed); np.random.seed(a.seed); torch.manual_seed(a.seed)
     if a.pretrain:
         return pretrain(a, dev)
     sfx = f"_{a.tag}" if a.tag else ""
@@ -205,7 +207,7 @@ def main():
         model.load_state_dict(torch.load(a.init, map_location=dev)["state_dict"])
         print(f"從 {a.init} 開始微調")
     dice_loss = smp.losses.DiceLoss(mode="binary", from_logits=True)
-    pos_weight = torch.tensor([10.0], device=dev)
+    pos_weight = torch.tensor([a.pos_weight], device=dev)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=a.lr, total_steps=a.epochs * len(loader), pct_start=0.1)
 
@@ -244,7 +246,8 @@ def main():
     torch.save({"state_dict": best_state, "encoder": a.encoder, "threshold": float(thr)}, ROOT / "models" / f"wrinkle_seg{sfx}.pt")
     (ROOT / "models" / f"wrinkle_seg{sfx}_metrics.json").write_text(json.dumps({
         "created_at": datetime.now().isoformat(timespec="seconds"), "gpu": torch.cuda.get_device_name(0),
-        "encoder": a.encoder, "epochs": a.epochs, "init": a.init or "imagenet", "best_val_dice": round(best, 4),
+        "encoder": a.encoder, "epochs": a.epochs, "init": a.init or "imagenet", "lr": a.lr, "crop": a.crop, "seed": a.seed,
+        "pos_weight": a.pos_weight, "best_val_dice": round(best, 4),
         "threshold": round(float(thr), 2),
         "split": {k: len(v) for k, v in split.items()}, "test": {"unet": unet, "frangi": frangi}}, indent=1), encoding="utf-8")
 
