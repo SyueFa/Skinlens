@@ -23,14 +23,16 @@ PROXY=http://localhost:5000 node design/web-prototype/tools/dev-server.js
 
 ## 和現有後端的對接
 
+前後端已定案的規則 (分數方向、照片保存、拍照流程、API 欄位) 見 [`docs/規則.md`](../docs/規則.md)。
+
 原型透過 `web-prototype/src/js/api/flask.js` 直接使用現有的 `skinlens/routes/api.py`，後端不需要修改：
 
 | 原型的動作 | 對應的 Flask API | 轉接時的處理 |
 |---|---|---|
 | 分析 | `POST /api/analyze` | 相機拍攝：閉眼照 → `file`、正臉 → `frames`、左右轉 → `sides`、`device` (從瀏覽器推測)；相簿上傳：照片 → `file`。都帶 `source` (`camera` / `photo`)。光線用 `quality.light_uneven`、`light_brighter_side`、`light_lr_stops` |
-| 報告 | 同上的回應 | `severity` 當指標分數（越高越明顯），`level` 直接沿用；`quality.warnings` 顯示為拍攝品質提醒；各指標的 `overlay` 顯示在「問題在哪裡」 |
-| 儲存 | （分析時自動存） | 已登入：報告頁直接顯示「已存到我的紀錄」；未登入：按鈕導向原型的登入頁 |
-| 我的紀錄 | `GET /api/history` | `scores` 是 100 − severity，轉回 severity；`device` (沒有時用 `source`)、`lighting`、`uneven_light` 組成說明文字。UV 光源的紀錄沒有 6 項指標，略過不顯示 |
+| 報告 | 同上的回應 | 指標分數用後端的 `score`（0–100，越高越好，前端不換算），`level` 直接沿用；`quality.warnings` 顯示為拍攝品質提醒；各指標的 `overlay` 顯示在「問題在哪裡」 |
+| 儲存 | `POST /api/history`（`token` = 分析回傳的 `save_token`、`file` = 當初那張照片） | 分析時後端不存任何東西；會員按「儲存到我的紀錄」才存（含原圖）。未登入：按鈕導向原型的登入頁 |
+| 我的紀錄 | `GET /api/history` | `scores` 是 0–100 分（越高越好），直接用；`device` (沒有時用 `source`)、`lighting`、`uneven_light` 組成說明文字。UV 光源的紀錄沒有 6 項指標，略過不顯示 |
 | 刪除 | `DELETE /api/history/<aid>` | 不變 |
 | 聯絡表單 | （沒有） | 隱藏表單，只顯示信箱（「問題與聯絡」合併成一頁） |
 | 登入／註冊／登出 | `POST /api/auth/login`、`/register`、`/logout`，`GET /api/auth/me` | 回應的 `user` 經 `contract.user()` 驗證；右上角顯示頭像與名稱 |

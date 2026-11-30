@@ -22,9 +22,10 @@ def _cleanup():
     """跑完刪掉這裡建立的帳號、分析紀錄與縮圖 (test_app.py 會統計會員人數；縮圖存在真正的 data/history)。"""
     yield
     ids = [u["_id"] for u in users.find({"email": {"$regex": r"^acc-[0-9a-f]{8}@test\.local$"}}, {"_id": 1})]
-    for a in analyses.find({"user_id": {"$in": ids}}, {"thumb_path": 1}):
-        if a.get("thumb_path"):
-            Path(a["thumb_path"]).unlink(missing_ok=True)
+    for a in analyses.find({"user_id": {"$in": ids}}, {"thumb_path": 1, "photo_path": 1}):
+        for k in ("thumb_path", "photo_path"):
+            if a.get(k):
+                Path(a[k]).unlink(missing_ok=True)
     analyses.delete_many({"user_id": {"$in": ids}})
     users.delete_many({"_id": {"$in": ids}})
 
@@ -110,14 +111,63 @@ def test_avatar():
     assert d.get_json()["user"]["avatar"] is None and c.get("/api/auth/avatar").status_code == 404
 
 
+def _face():
+    import glob
+    return sorted(glob.glob(r"D:/code/visia/data/processed/*.jpg"))[0]
+
+
+def _analyze_and_save(c, **form):
+    d = c.post("/api/analyze", data={"file": (open(_face(), "rb"), "face.jpg"), **form}).get_json()
+    r = c.post("/api/history", data={"token": d["save_token"], "file": (open(_face(), "rb"), "face.jpg")})
+    assert r.status_code == 201
+    return d, r.get_json()["id"]
+
+
 def test_history_fields_for_prototype():
     """原型 (design/web-prototype 的 flask.js) 需要的欄位：拍攝來源、光線是否不均、哪一邊比較亮。"""
-    import glob
-    face = sorted(glob.glob(r"D:/code/visia/data/processed/*.jpg"))[0]
     c, _, _ = _client()
-    r = c.post("/api/analyze", data={"file": (open(face, "rb"), "face.jpg"), "source": "photo"})
-    q = r.get_json()["quality"]
-    assert r.status_code == 200 and isinstance(q["light_uneven"], bool) and q["light_brighter_side"] in ("left", "right", None)
-    c.post("/api/analyze", data={"file": (open(face, "rb"), "face.jpg"), "source": "hacker"})   # 不認得的值當沒給
+    d, _ = _analyze_and_save(c, source="photo")
+    q = d["quality"]
+    assert isinstance(q["light_uneven"], bool) and q["light_brighter_side"] in ("left", "right", None)
+    _analyze_and_save(c, source="hacker")                                  # 不認得的值當沒給
     h = c.get("/api/history").get_json()
     assert [x["source"] for x in h] == [None, "photo"] and all(isinstance(x["uneven_light"], bool) for x in h)
+
+
+def test_save_rules():
+    """存檔規則：分析時什麼都不存；按「存到我的紀錄」才存 (含原圖、去 EXIF)；簽章、會員、照片都要對得上；重按只存一筆。"""
+    from skinlens.db import analyses as A
+    face = _face()
+    anon = app.test_client()
+    d = anon.post("/api/analyze", data={"file": (open(face, "rb"), "face.jpg")}).get_json()
+    assert not d["can_save"] and "save_token" not in d and d["analysis_id"] is None      # 沒登入：不能存、也沒存
+
+    c, _, u = _client()
+    before = A.count_documents({})
+    d = c.post("/api/analyze", data={"file": (open(face, "rb"), "face.jpg")}).get_json()
+    assert A.count_documents({}) == before and c.get("/api/history").get_json() == []     # 會員分析完也還沒存
+    tok = d["save_token"]
+    save = lambda cl, t=tok, f=face: cl.post("/api/history", data={"token": t, "file": (open(f, "rb"), "face.jpg")})
+    assert save(c, tok[:-3] + "abc").status_code == 400                                   # 簽章被改
+    assert save(c, f=sorted(__import__("glob").glob(r"D:/code/visia/data/processed/*.jpg"))[1]).status_code == 400   # 換了照片
+    other, _, _ = _client()
+    assert save(other).status_code == 403                                                  # 別的會員拿去存
+    assert anon.post("/api/history", data={"token": tok}).status_code == 401              # 沒登入
+    r1, r2 = save(c), save(c)
+    assert r1.status_code == r2.status_code == 201 and r1.get_json()["id"] == r2.get_json()["id"]   # 重按只存一筆
+    aid = r1.get_json()["id"]
+    doc = A.find_one({"_id": __import__("bson").ObjectId(aid)})
+    photo = Path(doc["photo_path"])
+    assert photo.exists() and Path(doc["thumb_path"]).exists()
+    assert not Image.open(photo).getexif()                                                 # 原圖不留 EXIF (GPS)
+    assert c.get(f"/api/history/{aid}/image").status_code == 200
+    c.delete(f"/api/history/{aid}")
+    assert not photo.exists()                                                              # 刪紀錄連原圖一起刪
+
+    # 刪除我的資料：紀錄、照片、頭像都刪
+    _, aid2 = _analyze_and_save(c)
+    p2 = Path(A.find_one({"_id": __import__("bson").ObjectId(aid2)})["photo_path"])
+    c.put("/api/auth/avatar", data={"avatar": (io.BytesIO(_jpeg(300, 300)), "a.jpg")})
+    r = c.delete("/api/auth/data").get_json()
+    assert r["deleted"] == 1 and r["user"]["avatar"] is None and not p2.exists()
+    assert c.get("/api/history").get_json() == [] and c.get("/api/auth/avatar").status_code == 404

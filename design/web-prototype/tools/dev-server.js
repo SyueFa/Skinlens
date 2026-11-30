@@ -33,7 +33,7 @@ async function api(req, res, url) {
     const a = {
       id: "an_" + Date.now().toString(36), takenAt: new Date().toISOString(), source: /name="source"\r\n\r\ncamera/.test(body.toString("latin1")) ? "camera" : "photo",
       demo: true, overall: overall(base),
-      indicators: Object.fromEntries(KEYS.map((k, i) => [k, { score: base[i], level: level(base[i]) }])),
+      indicators: Object.fromEntries(KEYS.map((k, i) => [k, { score: 100 - base[i], level: level(base[i]) }])),   // 分數越高越好
       lighting: { uneven: Math.random() < 0.4, brighterSide: "left", stops: 1.1 },
       regions: { spots: [[36, 32], [58, 24], [70, 44]], redAreas: [[28, 54], [74, 52]], pores: [[50, 54], [45, 60]] }
     };

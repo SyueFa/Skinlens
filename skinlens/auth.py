@@ -225,6 +225,20 @@ def delete_avatar():
     return jsonify(user=public_user(users.find_one({"_id": g.user["_id"]})))
 
 
+@bp.delete("/data")
+@login_required
+def delete_my_data():
+    """刪除我的資料 (個資法)：全部分析紀錄、紀錄的照片 (原圖、縮圖) 與頭像。帳號本身保留。"""
+    from .db import analyses
+    from .services.analyzer import delete_analysis
+    rows = list(analyses.find({"user_id": g.user["_id"]}, {"thumb_path": 1, "photo_path": 1}))
+    for a in rows:
+        delete_analysis(a)
+    _avatar_path(g.user).unlink(missing_ok=True)
+    users.update_one({"_id": g.user["_id"]}, {"$unset": {"avatar_ver": ""}})
+    return jsonify(ok=True, deleted=len(rows), user=public_user(users.find_one({"_id": g.user["_id"]})))
+
+
 @bp.get("/avatar")
 @login_required
 def get_avatar():

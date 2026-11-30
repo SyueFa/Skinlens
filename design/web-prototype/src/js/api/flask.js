@@ -15,7 +15,7 @@ SL.apiFlask = function (base) {
     if (/Android/.test(ua)) return "Android";
     return /Mac/.test(ua) ? "Mac 網路攝影機" : /Windows/.test(ua) ? "Windows 網路攝影機" : null;
   }
-  var cache = {};
+  var cache = {}, pending = {};      // pending[分析 id] = {token, file}：按「儲存」時要送回後端 (分析時後端不留任何東西)
 
   function ApiError(status, message) { var e = new Error(message); e.status = status; return e; }
 
@@ -40,11 +40,11 @@ SL.apiFlask = function (base) {
   function abs(u) { return typeof u === "string" && origin && u.charAt(0) === "/" && u.charAt(1) !== "/" ? origin + u : u; }
   function user(j) { var u = j && j.user; if (u && "avatar" in u) u.avatar = abs(u.avatar); return u; }
 
-  function toAnalysis(r, source) {
+  function toAnalysis(r, source, original) {
     var q = r.quality || {}, warnings = Array.isArray(q.warnings) ? q.warnings : [], ind = {}, overlays = {};
     (r.indicators || []).forEach(function (i) {
       var k = KEYMAP[i.key]; if (!k) return;
-      ind[k] = { score: i.severity, level: i.level };
+      ind[k] = { score: i.score, level: i.level };          // 後端算好的 0–100 分，越高越好
       if (i.overlay) overlays[k] = abs(i.overlay);
     });
     var id = r.analysis_id || "local-" + Date.now().toString(36);
@@ -65,12 +65,13 @@ SL.apiFlask = function (base) {
       saved: !!r.saved_to_history
     };
     cache[id] = a;
+    if (r.can_save && r.save_token) pending[id] = { token: r.save_token, file: original };
     return a;
   }
 
   function toRecord(h) {
     var scores = {};
-    Object.keys(KEYMAP).forEach(function (k) { var s = h.scores && h.scores[k]; scores[KEYMAP[k]] = typeof s === "number" ? Math.round((100 - s) * 10) / 10 : s; });
+    Object.keys(KEYMAP).forEach(function (k) { scores[KEYMAP[k]] = h.scores && h.scores[k]; });   // 後端給的就是 0–100 分 (越高越好)
     return {
       id: h.id,
       takenAt: h.created_at,
@@ -83,19 +84,30 @@ SL.apiFlask = function (base) {
   }
 
   return Object.assign(api, {
-    capabilities: { demo: false, resetDemo: false, sample: false, contact: false, autoSave: true, accounts: true },
+    // autoSave: false → 報告頁顯示「儲存到我的紀錄」，按了才存 (會員才能存；存了會保留原圖)
+    capabilities: { demo: false, resetDemo: false, sample: false, contact: false, autoSave: false, accounts: true },
 
     analyze: function (input) {
       if (!input.file) return Promise.reject(ApiError(400, "需要一張照片才能分析"));
-      var fr = input.frames || {}, f = new FormData();
-      if (fr.eyesClosed) { f.append("file", fr.eyesClosed); f.append("frames", input.file); }
-      else f.append("file", input.file);
+      // 和 Flask 網站的拍照流程一樣：file = 閉眼照 (連拍第一張)、bursts = 其他連拍、frames = 睜眼影格 (眼白校色)、sides = 左右轉
+      var fr = input.frames || {}, f = new FormData(), original = fr.eyesClosed || input.file;
+      if (fr.eyesClosed) {
+        f.append("file", fr.eyesClosed);
+        (fr.bursts || []).forEach(function (b) { f.append("bursts", b); });
+        var open = fr.open && fr.open.length ? fr.open : [input.file];
+        open.forEach(function (b) { f.append("frames", b); });
+      } else f.append("file", input.file);
       if (fr.left) f.append("sides", fr.left);
       if (fr.right) f.append("sides", fr.right);
+      if (fr.eyesClosed) {
+        var info = function (b) { return b && b.slCapture ? b.slCapture : null; };
+        f.append("capture", JSON.stringify({ still: info(fr.eyesClosed), bursts: (fr.bursts || []).map(info),
+          sides: [fr.left, fr.right].filter(Boolean).map(info), video: fr.eyesClosed.slVideo || null }));
+      }
       f.append("lighting", "standard");
       f.append("source", input.source === "camera" ? "camera" : "photo");
       if (input.source === "camera" && deviceLabel()) f.append("device", deviceLabel());   // 相簿照片由後端讀 EXIF
-      return req("POST", "/analyze", f).then(function (r) { return toAnalysis(r, input.source); });
+      return req("POST", "/analyze", f).then(function (r) { return toAnalysis(r, input.source, original); });
     },
 
     listRecords: function () {
@@ -105,12 +117,19 @@ SL.apiFlask = function (base) {
       });
     },
 
+    // 存到我的紀錄：送回分析時拿到的簽章 (token) 與當初那張照片，後端驗證是同一個會員、同一張照片才寫入 (含原圖)
     saveRecord: function (analysisId) {
-      var a = cache[analysisId];
-      if (!a || !a.saved) return Promise.reject(ApiError(401, "登入後分析，結果才會自動存到我的紀錄"));
-      var scores = {};
-      Object.keys(a.indicators).forEach(function (k) { scores[k] = a.indicators[k].score; });
-      return Promise.resolve({ record: { id: a.id, takenAt: a.takenAt, source: a.source, note: "", unevenLight: a.lighting.uneven, overall: a.overall, scores: scores }, persisted: true });
+      var a = cache[analysisId], p = pending[analysisId];
+      if (!a || !p) return Promise.reject(ApiError(400, "要先登入再分析，才能存到我的紀錄"));
+      var f = new FormData();
+      f.append("token", p.token);
+      f.append("file", p.file, "photo.jpg");
+      return req("POST", "/history", f).then(function (r) {
+        delete pending[analysisId];
+        var scores = {};
+        Object.keys(a.indicators).forEach(function (k) { scores[k] = a.indicators[k].score; });
+        return { record: { id: r.id, takenAt: r.created_at || a.takenAt, source: a.source, note: "", unevenLight: a.lighting.uneven, overall: a.overall, scores: scores }, persisted: true };
+      });
     },
 
     deleteRecord: function (id) { return req("DELETE", "/history/" + encodeURIComponent(id)); },

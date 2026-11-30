@@ -103,6 +103,27 @@ def history_detail(aid):
                     "has_image": bool(a.get("thumb_path"))})
 
 
+@bp.post("/history")
+@login_required
+def history_save():
+    """存到我的紀錄：form 欄位 token (分析回傳的 save_token) + file (當初分析的那張照片)。
+    分析時伺服器不留任何東西，所以要靠簽章確認內容沒被改、是同一個會員、照片也是同一張。"""
+    import hashlib
+    f = request.files.get("file")
+    data = f.read() if f else b""
+    payload = analyzer.read_save_token(request.form.get("token"))
+    if payload == "expired":
+        return jsonify(error="這次分析已經超過 1 小時，請重新分析後再儲存"), 400
+    if not payload or not data:
+        return jsonify(error="儲存資料不完整，請重新分析後再儲存"), 400
+    if payload["uid"] != str(g.user["_id"]):
+        return jsonify(error="這次分析不是用目前的帳號做的，請重新分析後再儲存"), 403
+    if hashlib.sha256(data).hexdigest() != payload["sha"]:
+        return jsonify(error="照片和分析結果對不上，請重新分析後再儲存"), 400
+    aid = analyzer.save_history(g.user, data, payload)
+    return jsonify(id=str(aid), created_at=payload["at"]), 201
+
+
 @bp.get("/history/<aid>/image")
 @login_required
 def history_image(aid):
@@ -113,9 +134,7 @@ def history_image(aid):
 
 
 def _delete_analysis(a):
-    if a.get("thumb_path") and os.path.exists(a["thumb_path"]):
-        os.remove(a["thumb_path"])
-    analyses.delete_one({"_id": a["_id"]})
+    analyzer.delete_analysis(a)
 
 
 @bp.delete("/history/<aid>")
@@ -129,7 +148,7 @@ def history_delete(aid):
 @login_required
 def history_delete_all():
     """個資法：使用者可以一次刪除自己全部的分析紀錄與照片。"""
-    rows = list(analyses.find({"user_id": g.user["_id"]}, {"thumb_path": 1}))
+    rows = list(analyses.find({"user_id": g.user["_id"]}, {"thumb_path": 1, "photo_path": 1}))
     for a in rows:
         _delete_analysis(a)
     return jsonify(ok=True, deleted=len(rows))
