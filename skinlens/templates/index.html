@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% block content %}
 <section class="sl-hero">
+  <canvas class="sl-backdrop" aria-hidden="true"></canvas>
   <div class="container py-5">
     <div class="row align-items-center g-4">
-      <div class="col-lg-6">
+      <div class="col-lg-6"><div class="sl-hero-copy">
         <div class="sl-eyebrow mb-2">AI 臉部膚況分析</div>
         <h1 class="mb-3">一張自拍，看懂你的膚況<br>和每一項該怎麼改善</h1>
         <p class="text-body-secondary mb-4" style="max-width:34rem">
@@ -15,7 +16,7 @@
           <span class="sl-chip"><i class="bi bi-cpu"></i> 皺紋分數經 1,000 張人工標註校正</span>
           <span class="sl-chip"><i class="bi bi-graph-up"></i> 會員可追蹤前後變化</span>
         </div>
-      </div>
+      </div></div>
       <div class="col-lg-6">
         <div class="sl-card p-4" id="form-card">
           <button class="btn btn-primary w-100 mb-2 py-2" id="cam-start" type="button">
@@ -108,6 +109,7 @@
 </div>
 {% endblock %}
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/backdrop.js') }}"></script>
 <script src="{{ url_for('static', filename='js/facepose.js') }}"></script>
 <script src="{{ url_for('static', filename='js/capture.js') }}"></script>
 <script src="{{ url_for('static', filename='js/analyze.js') }}"></script>
