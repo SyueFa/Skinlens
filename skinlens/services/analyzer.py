@@ -310,16 +310,14 @@ def _region_preview(pp):
     return vis
 
 
-def _priorities(indicators, norm):
-    """優先改善 (最多 3 項)：等級 ≥ 中等的指標，依「贏過 %」由低到高 (= 比同齡同性別的人差最多的先處理)；
-    沒有常模時依嚴重度。可信度「僅供參考」的排在後面。"""
+def _priorities(indicators, norm=None):
+    """優先改善 (最多 3 項)：等級 ≥ 中等的指標，分數最低的先處理 (docs/規則.md §2)；可信度「僅供參考」的排在後面。
+    族群百分位 (贏過 %) 不顯示給使用者，所以也不拿來排序。"""
     cand = [i for i in indicators if i["level"] >= 2 and not i["experimental"]]
-    cand.sort(key=lambda i: (i["reliability"][0] == "reference",
-                             i["percentile"] if i["percentile"] is not None else 100 - i["severity"]))
+    cand.sort(key=lambda i: (i["reliability"][0] == "reference", -i["severity"]))
     out = []
     for i in cand[:3]:
-        why = (f"只贏過 {i['percentile']}% 的{norm['label']}" if norm and i["percentile"] is not None
-               else f"嚴重度 {i['severity']:.0f} ({i['level_name']})")
+        why = f"{100 - i['severity']:.0f} 分"
         tip = i["personal"][0][1] if i["personal"] else (i["advice"][0] if i["advice"] else "")
         out.append({"key": i["key"], "name": i["name"], "level_name": i["level_name"], "why": why, "tip": tip,
                     "reliability": i["reliability"][1]})
