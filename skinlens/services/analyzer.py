@@ -14,7 +14,8 @@ from ..analysis.preprocess import load_image, preprocess, apply_color, device_mo
 from ..analysis import color
 from ..analysis.indicators import (analyze_all, overlay, feature_vector, COLORS,
                                    detect_wrinkles, detect_spots, detect_brown_spots, detect_red_areas)
-from ..analysis.knowledge import INDICATORS as KB, GENERAL_TIPS, DISCLAIMER, level_of
+from ..analysis.knowledge import (INDICATORS as KB, GENERAL_TIPS, DISCLAIMER, RELIABILITY, level_of,
+                                  personal_advice, quality_notes)
 from . import trainer
 
 IMAGE_KEYS = ("original", "preprocessed", "regions_preview")
@@ -302,8 +303,25 @@ def _region_preview(pp):
     return vis
 
 
+def _priorities(indicators, norm):
+    """優先改善 (最多 3 項)：等級 ≥ 中等的指標，依「贏過 %」由低到高 (= 比同齡同性別的人差最多的先處理)；
+    沒有常模時依嚴重度。可信度「僅供參考」的排在後面。"""
+    cand = [i for i in indicators if i["level"] >= 2 and not i["experimental"]]
+    cand.sort(key=lambda i: (i["reliability"][0] == "reference",
+                             i["percentile"] if i["percentile"] is not None else 100 - i["severity"]))
+    out = []
+    for i in cand[:3]:
+        why = (f"只贏過 {i['percentile']}% 的{norm['label']}" if norm and i["percentile"] is not None
+               else f"嚴重度 {i['severity']:.0f} ({i['level_name']})")
+        tip = i["personal"][0][1] if i["personal"] else (i["advice"][0] if i["advice"] else "")
+        out.append({"key": i["key"], "name": i["name"], "level_name": i["level_name"], "why": why, "tip": tip,
+                    "reliability": i["reliability"][1]})
+    return out
+
+
 def build_report(pp, results, age, lighting, gender=None):
     pct, norm = _percentiles(results, age, gender, lighting)
+    qnotes = quality_notes(pp["quality"].get("warnings"))
     indicators = []
     for k, r in results.items():
         kb = KB[k]
@@ -323,16 +341,20 @@ def build_report(pp, results, age, lighting, gender=None):
             "worst_regions": [w[0] for w in worst if w[1] > 0],
             "what": kb["what"], "causes": kb["causes"], "advice": kb["advice"][lv],
             "doctor": kb["doctor"] if lv >= 3 else "",
+            # 個人化：依病灶類型與位置 [(你的情況, 建議)]；等級優良時不提 (避免沒問題也一堆建議)
+            "personal": [list(t) for t in personal_advice(k, r)] if lv >= 1 else [],
+            "reliability": list(RELIABILITY.get(k, ("reference", "僅供參考", ""))),
+            "quality_notes": sorted(set(qnotes.get(k, []))),
             "overlay": _b64(overlay(pp["face"], r["mask"], COLORS[k])),
         })
     indicators.sort(key=lambda d: -d["severity"])
     overall = round(100 - float(np.mean([i["severity"] for i in indicators])), 1)
-    concerns = [i for i in indicators if i["level"] >= 2]
-    summary = (f"主要需要注意：{'、'.join(i['name'] for i in concerns[:3])}" if concerns
+    priorities = _priorities(indicators, norm)
+    summary = (f"優先改善：{'、'.join(p['name'] for p in priorities)}" if priorities
                else "整體膚況良好，維持防曬與保濕即可")
     return {
         "lighting": lighting, "quality": pp["quality"], "color": pp["color"], "overall_score": overall, "summary": summary,
-        "norm": norm,
+        "norm": norm, "priorities": priorities,
         "original": _b64(pp["face_raw"]), "preprocessed": _b64(pp["face"]),
         "regions_preview": _b64(_region_preview(pp)),
         "indicators": indicators, "general_tips": GENERAL_TIPS, "disclaimer": DISCLAIMER,

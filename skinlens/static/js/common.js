@@ -26,6 +26,10 @@ const SL = (() => {
 
   const fmtDate = iso => new Date(iso).toLocaleString("zh-TW", {year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"});
   const levelBadge = ind => `<span class="sl-level sl-l${ind.level}">${esc(ind.level_name)}</span>`;
+  // 可信度 (依公開資料集的驗證結果)：已驗證 / 準確度中等 / 僅供參考；舊的歷史紀錄沒有這個欄位就不顯示
+  const REL_ICON = {verified: "patch-check", partial: "dash-circle", reference: "info-circle"};
+  const relBadge = ind => ind?.reliability ? `<span class="sl-rel sl-rel-${ind.reliability[0]}" title="${esc(ind.reliability[2])}">
+    <i class="bi bi-${REL_ICON[ind.reliability[0]] || "info-circle"}"></i> ${esc(ind.reliability[1])}</span>` : "";
 
   /**
    * 畫出完整報告。data = /api/analyze 或 /api/history/<id> 的回傳。
@@ -126,6 +130,18 @@ const SL = (() => {
         ${warnings.map(w => `<div class="alert alert-warning py-2 px-3 mt-3 mb-0 small"><i class="bi bi-exclamation-triangle"></i> ${esc(w)}</div>`).join("")}
       </div>
 
+      ${data.priorities?.length ? `
+      <div class="sl-card p-4 mb-3">
+        <h3 class="h6 fw-bold mb-1"><i class="bi bi-flag"></i> 優先改善</h3>
+        <p class="small text-body-secondary mb-3">${data.norm ? `和${esc(data.norm.label)}比，差距最大的先處理` : "依嚴重程度排序"}；可信度較低的指標排在後面</p>
+        <ol class="sl-priorities mb-0">${data.priorities.map(p => `
+          <li class="mb-2">
+            <a href="#acc-${p.key}" class="fw-bold">${esc(p.name)}</a> <span class="small text-body-secondary">(${esc(p.level_name)} · ${esc(p.why)})</span>
+            ${relBadge(inds.find(i => i.key === p.key))}
+            ${p.tip ? `<div class="small">${esc(p.tip)}</div>` : ""}
+          </li>`).join("")}</ol>
+      </div>` : ""}
+
       <div class="row g-3 mb-3">
         <div class="col-lg-7">
           <div class="sl-card p-3 h-100">
@@ -152,6 +168,7 @@ const SL = (() => {
                 <div class="d-flex justify-content-between align-items-start"><span class="fw-bold">${esc(i.name)}${expBadge(i)}</span>${levelBadge(i)}</div>
                 <div class="num tabular">${Math.round(i.score)}</div>
                 <div class="small text-body-secondary sl-ind-nums">${tileNums(i)}</div>
+                ${relBadge(i)}
                 <div class="sl-bar"><div style="width:${i.score}%;background:${LEVEL_COLORS[i.level]}"></div></div>
               </button>`).join("")}</div>
           </div>
@@ -181,6 +198,10 @@ const SL = (() => {
                     : i.experimental ? `<span class="text-secondary"><i class="bi bi-exclamation-diamond"></i> 實驗性：尚未經人工標註校正，僅供參考</span>` : "演算法估計值"}
                 </div>
                 ${visiaTable(i, data.norm)}
+                ${i.reliability ? `<div class="small mb-2">${relBadge(i)} <span class="text-body-secondary">${esc(i.reliability[2])}</span></div>` : ""}
+                ${(i.quality_notes || []).map(n => `<div class="alert alert-warning py-1 px-2 small mb-2"><i class="bi bi-camera"></i> ${esc(n)}，這項先當參考</div>`).join("")}
+                ${i.personal?.length ? `<h6>你的情況</h6><ul class="sl-personal">${i.personal.map(([s, t]) =>
+                  `<li><strong>${esc(s)}</strong><br><span>${esc(t)}</span></li>`).join("")}</ul>` : ""}
                 <p class="mb-1">${esc(i.what)}</p>
                 <h6>可能原因</h6><ul>${i.causes.map(c => `<li>${esc(c)}</li>`).join("")}</ul>
                 <h6>建議怎麼做 (${esc(i.level_name)})</h6><ul>${i.advice.map(c => `<li>${esc(c)}</li>`).join("")}</ul>
@@ -226,4 +247,37 @@ const SL = (() => {
   $(document).on("click", "#btn-logout", () => api("POST", "/api/auth/logout").then(() => location.href = "/"));
 
   return {api, toast, esc, fmtDate, renderReport, LEVEL_COLORS, REGIONS, LIGHTING};
+})();
+
+(() => {
+  const ul = document.querySelector(".sl-nav .navbar-nav.me-auto"), mq = matchMedia("(min-width: 992px)");
+  if (!ul) return;
+  const key = "sl-nav-thumb", thumb = document.createElement("span");
+  thumb.className = "sl-thumb"; thumb.setAttribute("aria-hidden", "true");
+  ul.prepend(thumb);
+  const at = (x, w) => { thumb.style.transform = `translateX(${x}px)`; thumb.style.width = `${w}px`; };
+  const place = instant => {
+    const a = ul.querySelector(".nav-link.active");
+    ul.classList.toggle("has-thumb", !!a && mq.matches);
+    thumb.style.opacity = a ? 1 : 0;
+    if (!a || !mq.matches) return;
+    if (instant) thumb.style.transition = "none";
+    at(a.parentElement.offsetLeft, a.offsetWidth);
+    if (instant) { void thumb.offsetWidth; thumb.style.transition = ""; }
+  };
+  let prev = null;
+  try { prev = JSON.parse(sessionStorage.getItem(key)); sessionStorage.removeItem(key); } catch {}
+  if (prev && mq.matches && ul.querySelector(".nav-link.active")) {
+    thumb.style.transition = "none"; at(prev[0], prev[1]); ul.classList.add("has-thumb");
+    void thumb.offsetWidth; thumb.style.transition = "";
+    requestAnimationFrame(() => place(false));
+  } else place(true);
+  ul.addEventListener("click", e => {
+    const a = e.target.closest(".nav-link"), cur = ul.querySelector(".nav-link.active");
+    if (!a || !cur || a === cur || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    try { sessionStorage.setItem(key, JSON.stringify([cur.parentElement.offsetLeft, cur.offsetWidth])); } catch {}
+    at(a.parentElement.offsetLeft, a.offsetWidth);
+  });
+  addEventListener("resize", () => place(true));
+  addEventListener("pageshow", e => { if (e.persisted) place(true); });
 })();
