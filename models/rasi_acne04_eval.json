@@ -1,0 +1,1223 @@
+{
+ "n": 118,
+ "of": 128,
+ "spearman": {
+  "new": {
+   "rho": 0.3532,
+   "ci95": [
+    0.1773,
+    0.5113
+   ]
+  },
+  "old": {
+   "rho": 0.3047,
+   "ci95": [
+    0.1317,
+    0.4756
+   ]
+  },
+  "hayashi": {
+   "rho": 0.4821,
+   "ci95": [
+    0.3347,
+    0.6126
+   ]
+  },
+  "area": {
+   "rho": 0.2382,
+   "ci95": [
+    0.0606,
+    0.4099
+   ]
+  }
+ },
+ "new_minus_old": {
+  "mean": 0.0504,
+  "ci95": [
+   -0.0967,
+   0.2036
+  ]
+ },
+ "rows": [
+  {
+   "id": "levle0_196",
+   "new": 4.7,
+   "old": 29.2,
+   "hayashi": 29.2,
+   "area": 4.7,
+   "rasi_total": 0.7,
+   "yaw": 36.9,
+   "level": 0
+  },
+  {
+   "id": "levle0_230",
+   "new": 5.3,
+   "old": 29.2,
+   "hayashi": 29.2,
+   "area": 26.6,
+   "rasi_total": 0.8,
+   "yaw": 42.0,
+   "level": 0
+  },
+  {
+   "id": "levle2_142",
+   "new": 24.7,
+   "old": 72.6,
+   "hayashi": 41.1,
+   "area": 72.6,
+   "rasi_total": 3.7,
+   "yaw": 37.6,
+   "level": 2
+  },
+  {
+   "id": "levle0_289",
+   "new": 10.7,
+   "old": 99.0,
+   "hayashi": 0.0,
+   "area": 99.0,
+   "rasi_total": 1.6,
+   "yaw": 54.3,
+   "level": 0
+  },
+  {
+   "id": "levle0_320",
+   "new": 9.3,
+   "old": 33.8,
+   "hayashi": 33.8,
+   "area": 13.3,
+   "rasi_total": 1.4,
+   "yaw": 40.9,
+   "level": 0
+  },
+  {
+   "id": "levle2_178",
+   "new": 24.7,
+   "old": 83.7,
+   "hayashi": 54.6,
+   "area": 83.7,
+   "rasi_total": 3.7,
+   "yaw": 34.4,
+   "level": 2
+  },
+  {
+   "id": "levle2_150",
+   "new": 6.7,
+   "old": 39.3,
+   "hayashi": 29.2,
+   "area": 39.3,
+   "rasi_total": 1.0,
+   "yaw": 35.2,
+   "level": 2
+  },
+  {
+   "id": "levle1_227",
+   "new": 12.0,
+   "old": 75.3,
+   "hayashi": 33.8,
+   "area": 75.3,
+   "rasi_total": 1.8,
+   "yaw": 34.0,
+   "level": 1
+  },
+  {
+   "id": "levle2_105",
+   "new": 28.0,
+   "old": 57.5,
+   "hayashi": 57.5,
+   "area": 16.7,
+   "rasi_total": 4.2,
+   "yaw": 38.8,
+   "level": 2
+  },
+  {
+   "id": "levle0_301",
+   "new": 26.7,
+   "old": 88.0,
+   "hayashi": 0.0,
+   "area": 88.0,
+   "rasi_total": 4.0,
+   "yaw": 65.5,
+   "level": 0
+  },
+  {
+   "id": "levle1_53",
+   "new": 12.7,
+   "old": 70.9,
+   "hayashi": 27.7,
+   "area": 70.9,
+   "rasi_total": 1.9,
+   "yaw": 44.9,
+   "level": 1
+  },
+  {
+   "id": "levle2_138",
+   "new": 25.3,
+   "old": 64.2,
+   "hayashi": 64.2,
+   "area": 20.7,
+   "rasi_total": 3.8,
+   "yaw": 42.3,
+   "level": 2
+  },
+  {
+   "id": "levle1_296",
+   "new": 26.7,
+   "old": 57.3,
+   "hayashi": 21.5,
+   "area": 57.3,
+   "rasi_total": 4.0,
+   "yaw": 77.0,
+   "level": 1
+  },
+  {
+   "id": "levle1_526",
+   "new": 5.3,
+   "old": 42.9,
+   "hayashi": 42.9,
+   "area": 6.2,
+   "rasi_total": 0.8,
+   "yaw": 36.2,
+   "level": 1
+  },
+  {
+   "id": "levle0_167",
+   "new": 40.0,
+   "old": 76.4,
+   "hayashi": 27.7,
+   "area": 76.4,
+   "rasi_total": 6.0,
+   "yaw": 28.7,
+   "level": 0
+  },
+  {
+   "id": "levle1_153",
+   "new": 28.0,
+   "old": 79.4,
+   "hayashi": 0.0,
+   "area": 79.4,
+   "rasi_total": 4.2,
+   "yaw": 66.7,
+   "level": 1
+  },
+  {
+   "id": "levle0_268",
+   "new": 11.3,
+   "old": 40.4,
+   "hayashi": 40.4,
+   "area": 17.3,
+   "rasi_total": 1.7,
+   "yaw": 31.8,
+   "level": 0
+  },
+  {
+   "id": "levle2_144",
+   "new": 40.8,
+   "old": 80.2,
+   "hayashi": 49.6,
+   "area": 80.2,
+   "rasi_total": 6.2,
+   "yaw": 35.4,
+   "level": 2
+  },
+  {
+   "id": "levle1_587",
+   "new": 17.3,
+   "old": 40.4,
+   "hayashi": 40.4,
+   "area": 38.1,
+   "rasi_total": 2.6,
+   "yaw": 38.9,
+   "level": 1
+  },
+  {
+   "id": "levle1_219",
+   "new": 33.3,
+   "old": 46.8,
+   "hayashi": 46.8,
+   "area": 27.3,
+   "rasi_total": 5.0,
+   "yaw": 37.7,
+   "level": 1
+  },
+  {
+   "id": "levle1_562",
+   "new": 14.7,
+   "old": 49.2,
+   "hayashi": 42.9,
+   "area": 49.2,
+   "rasi_total": 2.2,
+   "yaw": 37.9,
+   "level": 1
+  },
+  {
+   "id": "levle0_207",
+   "new": 6.0,
+   "old": 30.8,
+   "hayashi": 30.8,
+   "area": 7.8,
+   "rasi_total": 0.9,
+   "yaw": 24.1,
+   "level": 0
+  },
+  {
+   "id": "levle0_498",
+   "new": 0.0,
+   "old": 2.5,
+   "hayashi": 0.0,
+   "area": 2.5,
+   "rasi_total": 0.0,
+   "yaw": 61.0,
+   "level": 0
+  },
+  {
+   "id": "levle1_363",
+   "new": 42.4,
+   "old": 77.0,
+   "hayashi": 27.7,
+   "area": 77.0,
+   "rasi_total": 6.6,
+   "yaw": 56.3,
+   "level": 1
+  },
+  {
+   "id": "levle1_566",
+   "new": 47.2,
+   "old": 61.3,
+   "hayashi": 46.1,
+   "area": 61.3,
+   "rasi_total": 7.8,
+   "yaw": 45.4,
+   "level": 1
+  },
+  {
+   "id": "levle1_282",
+   "new": 0.0,
+   "old": 2.5,
+   "hayashi": 0.0,
+   "area": 2.5,
+   "rasi_total": 0.0,
+   "yaw": 37.9,
+   "level": 1
+  },
+  {
+   "id": "levle0_48",
+   "new": 18.7,
+   "old": 32.3,
+   "hayashi": 32.3,
+   "area": 13.4,
+   "rasi_total": 2.8,
+   "yaw": 34.2,
+   "level": 0
+  },
+  {
+   "id": "levle1_320",
+   "new": 10.0,
+   "old": 40.7,
+   "hayashi": 40.7,
+   "area": 34.5,
+   "rasi_total": 1.5,
+   "yaw": 35.7,
+   "level": 1
+  },
+  {
+   "id": "levle0_436",
+   "new": 10.0,
+   "old": 58.2,
+   "hayashi": 23.1,
+   "area": 58.2,
+   "rasi_total": 1.5,
+   "yaw": 43.8,
+   "level": 0
+  },
+  {
+   "id": "levle1_561",
+   "new": 6.0,
+   "old": 29.2,
+   "hayashi": 29.2,
+   "area": 6.4,
+   "rasi_total": 0.9,
+   "yaw": 40.9,
+   "level": 1
+  },
+  {
+   "id": "levle0_418",
+   "new": 11.3,
+   "old": 36.9,
+   "hayashi": 36.9,
+   "area": 28.1,
+   "rasi_total": 1.7,
+   "yaw": 34.3,
+   "level": 0
+  },
+  {
+   "id": "levle0_27",
+   "new": 13.3,
+   "old": 54.8,
+   "hayashi": 30.8,
+   "area": 54.8,
+   "rasi_total": 2.0,
+   "yaw": 41.0,
+   "level": 0
+  },
+  {
+   "id": "levle0_420",
+   "new": 5.3,
+   "old": 21.5,
+   "hayashi": 21.5,
+   "area": 11.2,
+   "rasi_total": 0.8,
+   "yaw": 44.9,
+   "level": 0
+  },
+  {
+   "id": "levle1_278",
+   "new": 7.3,
+   "old": 33.8,
+   "hayashi": 33.8,
+   "area": 14.9,
+   "rasi_total": 1.1,
+   "yaw": 45.6,
+   "level": 1
+  },
+  {
+   "id": "levle1_136",
+   "new": 11.3,
+   "old": 35.4,
+   "hayashi": 35.4,
+   "area": 16.7,
+   "rasi_total": 1.7,
+   "yaw": 32.7,
+   "level": 1
+  },
+  {
+   "id": "levle1_210",
+   "new": 6.0,
+   "old": 38.5,
+   "hayashi": 38.5,
+   "area": 11.1,
+   "rasi_total": 0.9,
+   "yaw": 37.4,
+   "level": 1
+  },
+  {
+   "id": "levle0_504",
+   "new": 7.3,
+   "old": 40.7,
+   "hayashi": 40.7,
+   "area": 7.4,
+   "rasi_total": 1.1,
+   "yaw": 37.2,
+   "level": 0
+  },
+  {
+   "id": "levle1_112",
+   "new": 5.3,
+   "old": 29.8,
+   "hayashi": 23.1,
+   "area": 29.8,
+   "rasi_total": 0.8,
+   "yaw": 48.0,
+   "level": 1
+  },
+  {
+   "id": "levle0_372",
+   "new": 36.0,
+   "old": 59.5,
+   "hayashi": 46.1,
+   "area": 59.5,
+   "rasi_total": 5.4,
+   "yaw": 36.9,
+   "level": 0
+  },
+  {
+   "id": "levle2_40",
+   "new": 22.7,
+   "old": 68.8,
+   "hayashi": 41.4,
+   "area": 68.8,
+   "rasi_total": 3.4,
+   "yaw": 33.6,
+   "level": 2
+  },
+  {
+   "id": "levle0_216",
+   "new": 2.7,
+   "old": 32.3,
+   "hayashi": 32.3,
+   "area": 3.3,
+   "rasi_total": 0.4,
+   "yaw": 40.2,
+   "level": 0
+  },
+  {
+   "id": "levle1_427",
+   "new": 7.3,
+   "old": 53.3,
+   "hayashi": 40.7,
+   "area": 53.3,
+   "rasi_total": 1.1,
+   "yaw": 44.5,
+   "level": 1
+  },
+  {
+   "id": "levle1_44",
+   "new": 26.7,
+   "old": 84.8,
+   "hayashi": 23.1,
+   "area": 84.8,
+   "rasi_total": 4.0,
+   "yaw": 62.8,
+   "level": 1
+  },
+  {
+   "id": "levle0_171",
+   "new": 11.3,
+   "old": 27.7,
+   "hayashi": 27.7,
+   "area": 14.2,
+   "rasi_total": 1.7,
+   "yaw": 34.9,
+   "level": 0
+  },
+  {
+   "id": "levle1_456",
+   "new": 18.0,
+   "old": 79.2,
+   "hayashi": 32.3,
+   "area": 79.2,
+   "rasi_total": 2.7,
+   "yaw": 29.8,
+   "level": 1
+  },
+  {
+   "id": "levle3_133",
+   "new": 30.7,
+   "old": 41.1,
+   "hayashi": 41.1,
+   "area": 37.1,
+   "rasi_total": 4.6,
+   "yaw": 25.3,
+   "level": 3
+  },
+  {
+   "id": "levle1_532",
+   "new": 15.3,
+   "old": 68.7,
+   "hayashi": 33.8,
+   "area": 68.7,
+   "rasi_total": 2.3,
+   "yaw": 39.0,
+   "level": 1
+  },
+  {
+   "id": "levle0_211",
+   "new": 11.3,
+   "old": 21.5,
+   "hayashi": 21.5,
+   "area": 18.8,
+   "rasi_total": 1.7,
+   "yaw": 36.6,
+   "level": 0
+  },
+  {
+   "id": "levle1_268",
+   "new": 8.0,
+   "old": 41.4,
+   "hayashi": 41.4,
+   "area": 29.0,
+   "rasi_total": 1.2,
+   "yaw": 38.0,
+   "level": 1
+  },
+  {
+   "id": "levle1_326",
+   "new": 13.3,
+   "old": 36.9,
+   "hayashi": 36.9,
+   "area": 25.3,
+   "rasi_total": 2.0,
+   "yaw": 32.2,
+   "level": 1
+  },
+  {
+   "id": "levle0_322",
+   "new": 41.6,
+   "old": 63.8,
+   "hayashi": 43.9,
+   "area": 63.8,
+   "rasi_total": 6.4,
+   "yaw": 31.2,
+   "level": 0
+  },
+  {
+   "id": "levle1_47",
+   "new": 18.0,
+   "old": 35.1,
+   "hayashi": 33.8,
+   "area": 35.1,
+   "rasi_total": 2.7,
+   "yaw": 31.0,
+   "level": 1
+  },
+  {
+   "id": "levle1_434",
+   "new": 8.0,
+   "old": 64.3,
+   "hayashi": 21.5,
+   "area": 64.3,
+   "rasi_total": 1.2,
+   "yaw": 52.9,
+   "level": 1
+  },
+  {
+   "id": "levle1_37",
+   "new": 7.3,
+   "old": 26.5,
+   "hayashi": 24.6,
+   "area": 26.5,
+   "rasi_total": 1.1,
+   "yaw": 37.6,
+   "level": 1
+  },
+  {
+   "id": "levle1_585",
+   "new": 9.3,
+   "old": 36.9,
+   "hayashi": 36.9,
+   "area": 4.6,
+   "rasi_total": 1.4,
+   "yaw": 39.1,
+   "level": 1
+  },
+  {
+   "id": "levle1_84",
+   "new": 44.8,
+   "old": 96.1,
+   "hayashi": 40.4,
+   "area": 96.1,
+   "rasi_total": 7.2,
+   "yaw": 49.2,
+   "level": 1
+  },
+  {
+   "id": "levle1_16",
+   "new": 6.7,
+   "old": 39.3,
+   "hayashi": 29.2,
+   "area": 39.3,
+   "rasi_total": 1.0,
+   "yaw": 35.2,
+   "level": 1
+  },
+  {
+   "id": "levle1_567",
+   "new": 10.7,
+   "old": 29.2,
+   "hayashi": 29.2,
+   "area": 2.5,
+   "rasi_total": 1.6,
+   "yaw": 48.8,
+   "level": 1
+  },
+  {
+   "id": "levle1_56",
+   "new": 4.7,
+   "old": 24.6,
+   "hayashi": 24.6,
+   "area": 7.7,
+   "rasi_total": 0.7,
+   "yaw": 44.0,
+   "level": 1
+  },
+  {
+   "id": "levle1_161",
+   "new": 15.3,
+   "old": 38.5,
+   "hayashi": 38.5,
+   "area": 18.0,
+   "rasi_total": 2.3,
+   "yaw": 35.2,
+   "level": 1
+  },
+  {
+   "id": "levle1_336",
+   "new": 12.7,
+   "old": 38.5,
+   "hayashi": 38.5,
+   "area": 35.1,
+   "rasi_total": 1.9,
+   "yaw": 31.8,
+   "level": 1
+  },
+  {
+   "id": "levle2_179",
+   "new": 7.3,
+   "old": 29.2,
+   "hayashi": 29.2,
+   "area": 19.9,
+   "rasi_total": 1.1,
+   "yaw": 40.7,
+   "level": 2
+  },
+  {
+   "id": "levle1_448",
+   "new": 12.0,
+   "old": 38.5,
+   "hayashi": 38.5,
+   "area": 35.5,
+   "rasi_total": 1.8,
+   "yaw": 33.2,
+   "level": 1
+  },
+  {
+   "id": "levle2_72",
+   "new": 40.0,
+   "old": 51.8,
+   "hayashi": 51.8,
+   "area": 37.4,
+   "rasi_total": 6.0,
+   "yaw": 30.0,
+   "level": 2
+  },
+  {
+   "id": "levle1_193",
+   "new": 15.3,
+   "old": 43.6,
+   "hayashi": 43.6,
+   "area": 24.8,
+   "rasi_total": 2.3,
+   "yaw": 37.2,
+   "level": 1
+  },
+  {
+   "id": "levle1_586",
+   "new": 13.3,
+   "old": 43.9,
+   "hayashi": 43.9,
+   "area": 9.5,
+   "rasi_total": 2.0,
+   "yaw": 38.0,
+   "level": 1
+  },
+  {
+   "id": "levle1_43",
+   "new": 8.0,
+   "old": 43.4,
+   "hayashi": 26.2,
+   "area": 43.4,
+   "rasi_total": 1.2,
+   "yaw": 60.7,
+   "level": 1
+  },
+  {
+   "id": "levle0_86",
+   "new": 0.0,
+   "old": 13.9,
+   "hayashi": 0.0,
+   "area": 13.9,
+   "rasi_total": 0.0,
+   "yaw": 53.2,
+   "level": 0
+  },
+  {
+   "id": "levle2_161",
+   "new": 40.8,
+   "old": 61.5,
+   "hayashi": 61.5,
+   "area": 54.2,
+   "rasi_total": 6.2,
+   "yaw": 42.2,
+   "level": 2
+  },
+  {
+   "id": "levle0_153",
+   "new": 21.3,
+   "old": 35.5,
+   "hayashi": 30.8,
+   "area": 35.5,
+   "rasi_total": 3.2,
+   "yaw": 37.2,
+   "level": 0
+  },
+  {
+   "id": "levle2_182",
+   "new": 50.4,
+   "old": 87.3,
+   "hayashi": 45.4,
+   "area": 87.3,
+   "rasi_total": 8.6,
+   "yaw": 28.4,
+   "level": 2
+  },
+  {
+   "id": "levle2_43",
+   "new": 33.3,
+   "old": 77.0,
+   "hayashi": 42.5,
+   "area": 77.0,
+   "rasi_total": 5.0,
+   "yaw": 37.1,
+   "level": 2
+  },
+  {
+   "id": "levle0_444",
+   "new": 38.7,
+   "old": 73.4,
+   "hayashi": 40.0,
+   "area": 73.4,
+   "rasi_total": 5.8,
+   "yaw": 37.0,
+   "level": 0
+  },
+  {
+   "id": "levle0_225",
+   "new": 12.0,
+   "old": 40.4,
+   "hayashi": 40.4,
+   "area": 33.6,
+   "rasi_total": 1.8,
+   "yaw": 32.1,
+   "level": 0
+  },
+  {
+   "id": "levle1_327",
+   "new": 20.0,
+   "old": 61.9,
+   "hayashi": 45.4,
+   "area": 61.9,
+   "rasi_total": 3.0,
+   "yaw": 35.1,
+   "level": 1
+  },
+  {
+   "id": "levle0_120",
+   "new": 20.7,
+   "old": 64.4,
+   "hayashi": 27.7,
+   "area": 64.4,
+   "rasi_total": 3.1,
+   "yaw": 35.4,
+   "level": 0
+  },
+  {
+   "id": "levle0_510",
+   "new": 4.0,
+   "old": 23.1,
+   "hayashi": 23.1,
+   "area": 15.3,
+   "rasi_total": 0.6,
+   "yaw": 28.0,
+   "level": 0
+  },
+  {
+   "id": "levle2_60",
+   "new": 10.7,
+   "old": 35.4,
+   "hayashi": 35.4,
+   "area": 30.2,
+   "rasi_total": 1.6,
+   "yaw": 30.5,
+   "level": 2
+  },
+  {
+   "id": "levle0_264",
+   "new": 8.7,
+   "old": 54.1,
+   "hayashi": 26.2,
+   "area": 54.1,
+   "rasi_total": 1.3,
+   "yaw": 37.7,
+   "level": 0
+  },
+  {
+   "id": "levle0_391",
+   "new": 5.3,
+   "old": 61.9,
+   "hayashi": 24.6,
+   "area": 61.9,
+   "rasi_total": 0.8,
+   "yaw": 45.5,
+   "level": 0
+  },
+  {
+   "id": "levle0_528",
+   "new": 28.7,
+   "old": 29.2,
+   "hayashi": 29.2,
+   "area": 16.8,
+   "rasi_total": 4.3,
+   "yaw": 29.3,
+   "level": 0
+  },
+  {
+   "id": "levle1_605",
+   "new": 13.3,
+   "old": 43.6,
+   "hayashi": 43.6,
+   "area": 13.0,
+   "rasi_total": 2.0,
+   "yaw": 38.7,
+   "level": 1
+  },
+  {
+   "id": "levle1_38",
+   "new": 12.7,
+   "old": 43.9,
+   "hayashi": 29.2,
+   "area": 43.9,
+   "rasi_total": 1.9,
+   "yaw": 36.7,
+   "level": 1
+  },
+  {
+   "id": "levle0_523",
+   "new": 6.0,
+   "old": 26.2,
+   "hayashi": 26.2,
+   "area": 6.4,
+   "rasi_total": 0.9,
+   "yaw": 32.8,
+   "level": 0
+  },
+  {
+   "id": "levle0_150",
+   "new": 21.3,
+   "old": 60.7,
+   "hayashi": 26.2,
+   "area": 60.7,
+   "rasi_total": 3.2,
+   "yaw": 29.5,
+   "level": 0
+  },
+  {
+   "id": "levle1_487",
+   "new": 16.7,
+   "old": 64.8,
+   "hayashi": 23.1,
+   "area": 64.8,
+   "rasi_total": 2.5,
+   "yaw": 38.8,
+   "level": 1
+  },
+  {
+   "id": "levle0_24",
+   "new": 26.0,
+   "old": 82.9,
+   "hayashi": 41.8,
+   "area": 82.9,
+   "rasi_total": 3.9,
+   "yaw": 35.1,
+   "level": 0
+  },
+  {
+   "id": "levle0_451",
+   "new": 6.0,
+   "old": 29.2,
+   "hayashi": 29.2,
+   "area": 22.2,
+   "rasi_total": 0.9,
+   "yaw": 22.9,
+   "level": 0
+  },
+  {
+   "id": "levle1_138",
+   "new": 38.7,
+   "old": 89.1,
+   "hayashi": 43.9,
+   "area": 89.1,
+   "rasi_total": 5.8,
+   "yaw": 30.5,
+   "level": 1
+  },
+  {
+   "id": "levle2_148",
+   "new": 29.3,
+   "old": 79.0,
+   "hayashi": 47.1,
+   "area": 79.0,
+   "rasi_total": 4.4,
+   "yaw": 39.8,
+   "level": 2
+  },
+  {
+   "id": "levle2_131",
+   "new": 22.0,
+   "old": 48.6,
+   "hayashi": 48.6,
+   "area": 40.9,
+   "rasi_total": 3.3,
+   "yaw": 38.9,
+   "level": 2
+  },
+  {
+   "id": "levle1_594",
+   "new": 17.3,
+   "old": 47.9,
+   "hayashi": 47.9,
+   "area": 10.2,
+   "rasi_total": 2.6,
+   "yaw": 40.3,
+   "level": 1
+  },
+  {
+   "id": "levle0_182",
+   "new": 13.3,
+   "old": 71.0,
+   "hayashi": 27.7,
+   "area": 71.0,
+   "rasi_total": 2.0,
+   "yaw": 32.6,
+   "level": 0
+  },
+  {
+   "id": "levle1_247",
+   "new": 16.7,
+   "old": 52.8,
+   "hayashi": 35.4,
+   "area": 52.8,
+   "rasi_total": 2.5,
+   "yaw": 39.4,
+   "level": 1
+  },
+  {
+   "id": "levle0_70",
+   "new": 12.7,
+   "old": 33.8,
+   "hayashi": 33.8,
+   "area": 10.2,
+   "rasi_total": 1.9,
+   "yaw": 28.4,
+   "level": 0
+  },
+  {
+   "id": "levle0_204",
+   "new": 8.0,
+   "old": 33.8,
+   "hayashi": 33.8,
+   "area": 19.8,
+   "rasi_total": 1.2,
+   "yaw": 36.4,
+   "level": 0
+  },
+  {
+   "id": "levle0_98",
+   "new": 5.3,
+   "old": 64.2,
+   "hayashi": 27.7,
+   "area": 64.2,
+   "rasi_total": 0.8,
+   "yaw": 44.8,
+   "level": 0
+  },
+  {
+   "id": "levle1_528",
+   "new": 17.3,
+   "old": 42.9,
+   "hayashi": 42.9,
+   "area": 18.0,
+   "rasi_total": 2.6,
+   "yaw": 39.6,
+   "level": 1
+  },
+  {
+   "id": "levle1_353",
+   "new": 5.3,
+   "old": 36.4,
+   "hayashi": 24.6,
+   "area": 36.4,
+   "rasi_total": 0.8,
+   "yaw": 42.6,
+   "level": 1
+  },
+  {
+   "id": "levle0_308",
+   "new": 13.3,
+   "old": 84.8,
+   "hayashi": 21.5,
+   "area": 84.8,
+   "rasi_total": 2.0,
+   "yaw": 35.7,
+   "level": 0
+  },
+  {
+   "id": "levle1_202",
+   "new": 20.7,
+   "old": 55.9,
+   "hayashi": 42.5,
+   "area": 55.9,
+   "rasi_total": 3.1,
+   "yaw": 35.0,
+   "level": 1
+  },
+  {
+   "id": "levle1_109",
+   "new": 20.0,
+   "old": 47.9,
+   "hayashi": 29.2,
+   "area": 47.9,
+   "rasi_total": 3.0,
+   "yaw": 26.5,
+   "level": 1
+  },
+  {
+   "id": "levle0_215",
+   "new": 2.7,
+   "old": 21.5,
+   "hayashi": 21.5,
+   "area": 6.2,
+   "rasi_total": 0.4,
+   "yaw": 52.1,
+   "level": 0
+  },
+  {
+   "id": "levle2_163",
+   "new": 12.7,
+   "old": 41.4,
+   "hayashi": 41.4,
+   "area": 17.2,
+   "rasi_total": 1.9,
+   "yaw": 33.2,
+   "level": 2
+  },
+  {
+   "id": "levle0_68",
+   "new": 12.0,
+   "old": 29.2,
+   "hayashi": 29.2,
+   "area": 29.0,
+   "rasi_total": 1.8,
+   "yaw": 17.4,
+   "level": 0
+  },
+  {
+   "id": "levle1_293",
+   "new": 5.3,
+   "old": 32.3,
+   "hayashi": 32.3,
+   "area": 16.0,
+   "rasi_total": 0.8,
+   "yaw": 39.6,
+   "level": 1
+  },
+  {
+   "id": "levle1_33",
+   "new": 41.6,
+   "old": 65.8,
+   "hayashi": 52.9,
+   "area": 65.8,
+   "rasi_total": 6.4,
+   "yaw": 36.3,
+   "level": 1
+  },
+  {
+   "id": "levle1_540",
+   "new": 8.0,
+   "old": 29.2,
+   "hayashi": 29.2,
+   "area": 15.3,
+   "rasi_total": 1.2,
+   "yaw": 42.7,
+   "level": 1
+  },
+  {
+   "id": "levle1_201",
+   "new": 26.0,
+   "old": 35.4,
+   "hayashi": 35.4,
+   "area": 28.0,
+   "rasi_total": 3.9,
+   "yaw": 39.1,
+   "level": 1
+  },
+  {
+   "id": "levle0_453",
+   "new": 10.7,
+   "old": 24.9,
+   "hayashi": 24.6,
+   "area": 24.9,
+   "rasi_total": 1.6,
+   "yaw": 29.6,
+   "level": 0
+  },
+  {
+   "id": "levle1_571",
+   "new": 15.3,
+   "old": 66.6,
+   "hayashi": 26.2,
+   "area": 66.6,
+   "rasi_total": 2.3,
+   "yaw": 42.9,
+   "level": 1
+  },
+  {
+   "id": "levle0_447",
+   "new": 10.0,
+   "old": 41.8,
+   "hayashi": 41.8,
+   "area": 11.3,
+   "rasi_total": 1.5,
+   "yaw": 34.1,
+   "level": 0
+  },
+  {
+   "id": "levle1_32",
+   "new": 29.3,
+   "old": 61.4,
+   "hayashi": 48.6,
+   "area": 61.4,
+   "rasi_total": 4.4,
+   "yaw": 39.3,
+   "level": 1
+  },
+  {
+   "id": "levle0_449",
+   "new": 13.3,
+   "old": 40.7,
+   "hayashi": 40.7,
+   "area": 14.4,
+   "rasi_total": 2.0,
+   "yaw": 40.7,
+   "level": 0
+  },
+  {
+   "id": "levle0_49",
+   "new": 4.7,
+   "old": 30.8,
+   "hayashi": 30.8,
+   "area": 11.5,
+   "rasi_total": 0.7,
+   "yaw": 44.6,
+   "level": 0
+  },
+  {
+   "id": "levle2_177",
+   "new": 30.7,
+   "old": 80.1,
+   "hayashi": 56.1,
+   "area": 80.1,
+   "rasi_total": 4.6,
+   "yaw": 35.6,
+   "level": 2
+  },
+  {
+   "id": "levle0_286",
+   "new": 8.0,
+   "old": 24.6,
+   "hayashi": 24.6,
+   "area": 13.9,
+   "rasi_total": 1.2,
+   "yaw": 43.9,
+   "level": 0
+  },
+  {
+   "id": "levle1_39",
+   "new": 13.3,
+   "old": 69.3,
+   "hayashi": 40.0,
+   "area": 69.3,
+   "rasi_total": 2.0,
+   "yaw": 32.8,
+   "level": 1
+  }
+ ]
+}
