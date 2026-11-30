@@ -17,6 +17,20 @@ SL.contract = (function () {
     return Array.isArray(a) ? a.filter(function (p) { return Array.isArray(p) && p.length === 2 && p.every(function (n) { return typeof n === "number" && Number.isFinite(n); }); }).slice(0, 12) : [];
   }
 
+  function strs(a, n) { return Array.isArray(a) ? a.filter(function (s) { return typeof s === "string" && s; }).slice(0, n) : []; }
+  function advice(raw) {
+    var o = {};
+    KEYS.forEach(function (k) {
+      var x = raw && raw[k]; if (!x) return;
+      o[k] = {
+        tips: strs(x.tips, 6),
+        personal: Array.isArray(x.personal) ? x.personal.filter(function (p) { return Array.isArray(p) && typeof p[0] === "string" && typeof p[1] === "string"; }).slice(0, 6).map(function (p) { return [p[0], p[1]]; }) : [],
+        doctor: typeof x.doctor === "string" ? x.doctor : ""
+      };
+    });
+    return o;
+  }
+
   function img(u) { return typeof u === "string" && (/^(data:image\/(png|jpeg|webp);base64,|\/(?!\/)|https:\/\/)/.test(u) || u.indexOf(location.origin + "/") === 0) ? u : null; }
 
   function analysis(raw) {
@@ -41,6 +55,8 @@ SL.contract = (function () {
       overlays: (function () { var o = {}; KEYS.forEach(function (k) { var u = img(raw.overlays && raw.overlays[k]); if (u) o[k] = u; }); return o; })(),
       photo: img(raw.photo),
       summary: typeof raw.summary === "string" ? raw.summary : "",
+      advice: advice(raw.advice),
+      priorities: Array.isArray(raw.priorities) ? raw.priorities.filter(function (p) { return p && KEYS.indexOf(p.key) > -1; }).slice(0, 3).map(function (p) { return { key: p.key, why: typeof p.why === "string" ? p.why : "" }; }) : null,
       saved: !!raw.saved
     };
   }

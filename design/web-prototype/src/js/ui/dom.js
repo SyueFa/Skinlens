@@ -27,7 +27,7 @@ SL.ui = (function () {
     return e;
   }
 
-  function fill(el, nodes) { el.replaceChildren.apply(el, nodes); }
+  function fill(el, nodes) { el.replaceChildren.apply(el, nodes.filter(function (n) { return n != null && n !== false; })); }
   function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
   function clearTimers() { timers.forEach(clearTimeout); timers = []; }
 

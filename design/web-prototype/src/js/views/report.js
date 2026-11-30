@@ -39,16 +39,8 @@
     var side = a.lighting.brighterSide === "left" ? "畫面左側比另一側" : a.lighting.brighterSide === "right" ? "畫面右側比另一側" : "左右兩側";
     $("repWarn").hidden = !a.lighting.uneven && !a.warnings.length;
     $("repWarnTitle").textContent = a.warnings.length ? "拍攝品質提醒" : "光線不太均勻";
-    ui.fill($("repWarnText"), a.warnings.length ? a.warnings.map(function (w) { return ui.mk("span", { class: "wl", text: w }); }) : [side + "亮度差約 " + a.lighting.stops + " 級，斑點與紅色區的結果可能偏高。面向窗戶重拍會更準。"]);
-    ui.fill($("tiles"), KEYS.map(function (k, i) {
-      var d = a.indicators[k];
-      return ui.mk("button", { class: "tile", "data-k": i }, [
-        ui.mk("span", { class: "hd" }, [ui.mk("span", { text: C.indicators[i].name }), ui.mk("span", { class: "badge lv" + d.level, text: C.levels[d.level] })]),
-        ui.mk("span", { class: "v" }, [Math.round(d.score), ui.mk("span", { text: "分" })]),
-        ui.mk("span", { class: "tr" }, [ui.mk("i", { "data-w": d.score, style: "background:var(--l" + d.level + ")" })]),
-        ui.mk("small", { text: k === "pores" ? "手機照片常偏高，點開看原因" : "點開看怎麼量、準不準" })
-      ]);
-    }));
+    ui.fill($("repWarnText"), a.warnings.length ? a.warnings.map(function (w) { return ui.mk("span", { class: "wl", text: w }); }) : [side + "亮度差約 " + a.lighting.stops + " 級，斑點與紅色區的分數可能偏低。面向窗戶重拍會更準。"]);
+    SL.advice.render($("repInd"), a.indicators, a.advice, a.priorities, "rep", { link: true, anim: true });
     if (SL.api.capabilities.autoSave && a.saved) S.savedId = a.id;
     var saved = S.savedId === a.id;
     $("saveBtn").textContent = saved ? "已存到我的紀錄 · 查看" : SL.api.capabilities.autoSave ? S.user ? "這次分析沒有存檔，重新分析一次" : "登入後分析，結果會自動存檔"
@@ -60,12 +52,12 @@
   function animate(target) {
     var v = $("gaugeVal"), num = $("gaugeNum"), Cc = 307.9;
     v.style.transition = "none"; v.style.strokeDashoffset = Cc; num.textContent = "0";
-    document.querySelectorAll("#tiles .tr i").forEach(function (i) { i.style.transition = "none"; i.style.width = "0"; });
+    document.querySelectorAll("#repInd .dt-bar i").forEach(function (i) { i.style.transition = "none"; i.style.width = "0"; });
     requestAnimationFrame(function () {
       placeMap();
       requestAnimationFrame(function () {
         v.style.transition = ""; v.style.strokeDashoffset = Cc * (1 - target / 100);
-        document.querySelectorAll("#tiles .tr i").forEach(function (i, k) { i.style.transition = ""; i.style.transitionDelay = (200 + k * 80) + "ms"; i.style.width = i.dataset.w + "%"; });
+        document.querySelectorAll("#repInd .dt-bar i").forEach(function (i, k) { i.style.transition = ""; i.style.transitionDelay = (200 + k * 80) + "ms"; i.style.width = i.dataset.w + "%"; });
         if (!ui.motionOK) { num.textContent = target; return; }
         var t0 = performance.now();
         (function up(t) { var p = Math.min(1, (t - t0) / 1400), e = 1 - Math.pow(1 - p, 3); num.textContent = Math.round(target * e); if (p < 1 && document.body.classList.contains("inner")) requestAnimationFrame(up); else num.textContent = target; })(t0);
@@ -82,7 +74,6 @@
     animate(Math.round(S.analysis.overall));
   }
 
-  $("tiles").addEventListener("click", function (e) { var t = e.target.closest(".tile"); if (!t) return; S.pendingK = +t.dataset.k; location.hash = "#knowledge"; });
 
   // 接後端時要登入才能存 (存到伺服器)；模擬模式存在這台瀏覽器，不用登入
   function needLogin() { return !SL.api.capabilities.demo && !!SL.api.auth && !S.user; }

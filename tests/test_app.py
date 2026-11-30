@@ -214,11 +214,12 @@ def test_personal_advice():
     q = quality_notes(["影像模糊，細紋與毛孔可能偵測不準", "臉上反光較多 (油光或過曝，占皮膚 15%)"])
     assert set(q) == {"wrinkles", "texture", "pores", "brown_spots", "red_areas"}     # 反光警告裡的「過曝」不能誤觸
     assert quality_notes(["連拍 3 張中有 1 張比較模糊 (可能晃到)，沒有計入分數"]) == {}  # 沒計分的那張不影響
-    ind = lambda k, pct, rel, lv=3: {"key": k, "name": k, "level": lv, "level_name": "明顯", "severity": 70, "percentile": pct,
+    ind = lambda k, sev, rel, lv=3: {"key": k, "name": k, "level": lv, "level_name": "明顯", "severity": sev, "percentile": 50,
                                      "experimental": False, "reliability": [rel, "", ""], "personal": [], "advice": ["a"]}
-    pr = _priorities([ind("pores", 1, "reference"), ind("spots", 30, "partial"), ind("red", 10, "verified"),
-                      ind("ok", 5, "verified", lv=1)], {"label": "所有人"})
-    assert [p["key"] for p in pr] == ["red", "spots", "pores"]                     # 等級輕微的不列；毛孔 1% 但僅供參考排最後
+    pr = _priorities([ind("pores", 90, "reference"), ind("spots", 62, "partial"), ind("red", 75, "verified"),
+                      ind("ok", 30, "verified", lv=1)])
+    assert [p["key"] for p in pr] == ["red", "spots", "pores"]                     # 分數低的先；等級輕微的不列；毛孔最嚴重但僅供參考排最後
+    assert pr[0]["why"] == "25 分" and "贏過" not in "".join(p["why"] for p in pr)  # 不顯示族群百分位
 
 
 def test_lesion_match():
