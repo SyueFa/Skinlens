@@ -3,6 +3,27 @@
 {% block content %}
 <div class="container" style="max-width:640px">
   <div class="sl-page-head"><div class="sl-eyebrow">帳號</div><h1>帳號設定</h1></div>
+  {% if 'avatar' in current_user %}
+  <div class="sl-card p-4 mb-3">
+    <h2 class="h6 fw-bold">頭像與名稱</h2>
+    <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+      <span id="av-box">{% if current_user.avatar %}<img class="sl-avatar sl-avatar-lg" id="av-img" src="{{ current_user.avatar }}" alt="目前的頭像">{% else %}<span class="sl-avatar sl-avatar-lg" id="av-img" aria-hidden="true">{{ current_user.name[:1] }}</span>{% endif %}</span>
+      <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-outline-secondary btn-sm" id="av-pick" type="button">更換頭像</button>
+        <button class="btn btn-link btn-sm text-danger" id="av-del" type="button" {% if not current_user.avatar %}hidden{% endif %}>移除頭像</button>
+        <input type="file" id="av-file" accept="image/*" hidden>
+      </div>
+    </div>
+    <p class="small text-body-secondary">頭像會裁成正方形，並移除照片中的拍攝地點等資訊。</p>
+    <form id="name-form" class="row g-2 align-items-end">
+      <div class="col-sm-8"><label class="form-label" for="p-name">顯示名稱</label><input class="form-control" id="p-name" maxlength="30" required value="{{ current_user.name }}"></div>
+      <div class="col-sm-4"><button class="btn btn-primary w-100" type="submit">儲存名稱</button></div>
+    </form>
+    <p class="small text-body-secondary mt-3 mb-0">登入 Email：<span class="fw-semibold">{{ current_user.email }}</span></p>
+  </div>
+  {% else %}
+  <p class="small text-body-secondary mb-3">頭像、顯示名稱與修改密碼會在後端更新後開放。</p>
+  {% endif %}
   <div class="sl-card p-4 mb-3">
     <h2 class="h6 fw-bold">基本資料</h2>
     <p class="small text-body-secondary">分析時會自動帶入，用來跟同年齡層比較 (同齡百分位)。</p>
@@ -15,6 +36,16 @@
       <div class="col-12"><button class="btn btn-primary" type="submit">儲存</button></div>
     </form>
   </div>
+  {% if 'avatar' in current_user %}
+  <div class="sl-card p-4 mb-3">
+    <h2 class="h6 fw-bold">修改密碼</h2>
+    <form id="pw-form" class="row g-3">
+      <div class="col-md-6"><label class="form-label" for="pw-cur">目前的密碼</label><input class="form-control" id="pw-cur" type="password" autocomplete="current-password" required></div>
+      <div class="col-md-6"><label class="form-label" for="pw-new">新密碼（至少 8 個字元）</label><input class="form-control" id="pw-new" type="password" autocomplete="new-password" minlength="8" required></div>
+      <div class="col-12"><button class="btn btn-primary" type="submit">更新密碼</button></div>
+    </form>
+  </div>
+  {% endif %}
   <div class="sl-card p-4 border-danger-subtle">
     <h2 class="h6 fw-bold text-danger">刪除我的資料</h2>
     <p class="small text-body-secondary">會刪除你所有的分析紀錄和照片，無法復原。</p>
@@ -36,6 +67,56 @@ $(function () {
     e.preventDefault();
     SL.api("PUT", "/api/auth/profile", {age: $("#p-age").val(), gender: $("#p-gender").val(), skin_type: $("#p-skin").val()})
       .then(() => SL.toast("已儲存")).catch(err => SL.toast(err.message, "danger"));
+  });
+  function setAvatar(u) {
+    window.CURRENT_USER = u;
+    const box = u.avatar ? $("<img>", {class: "sl-avatar sl-avatar-lg", id: "av-img", src: u.avatar, alt: "目前的頭像"})
+                         : $("<span>", {class: "sl-avatar sl-avatar-lg", id: "av-img", "aria-hidden": "true", text: (u.name || "?").slice(0, 1)});
+    $("#av-box").empty().append(box);
+    $("#av-del").prop("hidden", !u.avatar);
+    $(".sl-nav .dropdown-toggle .sl-avatar").replaceWith(u.avatar ? $("<img>", {class: "sl-avatar", src: u.avatar, alt: ""}) : $("<span>", {class: "sl-avatar", "aria-hidden": "true", text: (u.name || "?").slice(0, 1)}));
+    $(".sl-nav .dropdown-toggle > span:last").text(u.name);
+    $(".sl-nav .dropdown-toggle").attr("aria-label", "帳號選單：" + u.name);
+  }
+  function busy($b, on, text) {
+    if (on) $b.data("t", $b.text()).prop("disabled", true).text(text);
+    else $b.prop("disabled", false).text($b.data("t"));
+  }
+  $("#av-pick").on("click", () => $("#av-file").trigger("click"));
+  $("#av-file").on("change", function () {
+    const f = this.files[0]; this.value = "";
+    if (!f) return;
+    if (f.size > 8 * 1024 * 1024) { SL.toast("照片太大，請選 8 MB 以下的照片", "danger"); return; }
+    const fd = new FormData(); fd.append("avatar", f);
+    busy($("#av-pick"), true, "上傳中…");
+    fetch("/api/auth/avatar", {method: "PUT", body: fd, credentials: "same-origin", headers: {Accept: "application/json"}})
+      .then(r => r.json().catch(() => ({})).then(j => { if (!r.ok) throw new Error(j.error || `上傳失敗 (${r.status})`); return j; }))
+      .then(j => { setAvatar(j.user); SL.toast("已更新頭像"); })
+      .catch(err => SL.toast(err.message, "danger"))
+      .finally(() => busy($("#av-pick"), false));
+  });
+  $("#av-del").on("click", function () {
+    if (!confirm("移除頭像？會改回用名稱的第一個字顯示。")) return;
+    const $b = $(this); busy($b, true, "移除中…");
+    SL.api("DELETE", "/api/auth/avatar").then(j => { setAvatar(j.user); SL.toast("已移除頭像"); })
+      .catch(err => SL.toast(err.message, "danger")).always(() => busy($b, false));
+  });
+  $("#name-form").on("submit", function (e) {
+    e.preventDefault();
+    const name = $("#p-name").val().trim(), $b = $(this).find("[type=submit]");
+    if (!name) { $("#p-name").trigger("focus"); SL.toast("請填 1~30 個字", "danger"); return; }
+    busy($b, true, "儲存中…");
+    SL.api("PUT", "/api/auth/profile", {name}).then(j => { setAvatar(j.user); SL.toast("已儲存名稱"); })
+      .catch(err => SL.toast(err.message, "danger")).always(() => busy($b, false));
+  });
+  $("#pw-form").on("submit", function (e) {
+    e.preventDefault();
+    const $b = $(this).find("[type=submit]");
+    if ($("#pw-new").val().length < 8) { $("#pw-new").trigger("focus"); SL.toast("新密碼至少 8 個字元", "danger"); return; }
+    busy($b, true, "更新中…");
+    SL.api("PUT", "/api/auth/password", {current: $("#pw-cur").val(), new: $("#pw-new").val()})
+      .then(() => { $("#pw-form")[0].reset(); SL.toast("已更新密碼，其他裝置需要重新登入"); })
+      .catch(err => SL.toast(err.message, "danger")).always(() => busy($b, false));
   });
   $("#del-ask").on("click", () => { $("#del-step1").addClass("d-none"); $("#del-step2").removeClass("d-none"); });
   $("#del-no").on("click", () => { $("#del-step2").addClass("d-none"); $("#del-step1").removeClass("d-none"); });
