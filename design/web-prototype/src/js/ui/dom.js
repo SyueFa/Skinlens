@@ -41,7 +41,8 @@ SL.ui = (function () {
     var thumb = el.querySelector(".thumb");
     function place() {
       var b = el.querySelector('[aria-pressed="true"]'); if (!b || !b.offsetWidth) return;
-      thumb.style.width = b.offsetWidth + "px"; thumb.style.transform = "translateX(" + (b.offsetLeft - 3) + "px)";
+      var r = b.getBoundingClientRect(), o = el.getBoundingClientRect(), k = o.width / el.offsetWidth || 1;
+      thumb.style.width = r.width / k + "px"; thumb.style.transform = "translateX(" + ((r.left - o.left) / k - el.clientLeft + el.scrollLeft) + "px)";
     }
     el.addEventListener("click", function (e) {
       var b = e.target.closest("button"); if (!b) return;

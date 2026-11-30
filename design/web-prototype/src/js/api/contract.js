@@ -17,6 +17,8 @@ SL.contract = (function () {
     return Array.isArray(a) ? a.filter(function (p) { return Array.isArray(p) && p.length === 2 && p.every(function (n) { return typeof n === "number" && Number.isFinite(n); }); }).slice(0, 12) : [];
   }
 
+  function img(u) { return typeof u === "string" && (/^(data:image\/(png|jpeg|webp);base64,|\/(?!\/)|https:\/\/)/.test(u) || u.indexOf(location.origin + "/") === 0) ? u : null; }
+
   function analysis(raw) {
     if (!raw || typeof raw.id !== "string") fail("id");
     var ind = {};
@@ -33,8 +35,13 @@ SL.contract = (function () {
       demo: !!raw.demo,
       overall: num(raw.overall, "overall", 0, 100),
       indicators: ind,
-      lighting: { uneven: !!l.uneven, brighterSide: l.brighterSide === "right" ? "right" : "left", stops: Number(l.stops) || 0 },
-      regions: { spots: points(raw.regions && raw.regions.spots), redAreas: points(raw.regions && raw.regions.redAreas), pores: points(raw.regions && raw.regions.pores) }
+      lighting: { uneven: !!l.uneven, brighterSide: l.brighterSide === "right" || l.brighterSide === "left" ? l.brighterSide : null, stops: Number(l.stops) || 0 },
+      regions: { spots: points(raw.regions && raw.regions.spots), redAreas: points(raw.regions && raw.regions.redAreas), pores: points(raw.regions && raw.regions.pores) },
+      warnings: Array.isArray(raw.warnings) ? raw.warnings.filter(function (w) { return typeof w === "string"; }).slice(0, 8) : [],
+      overlays: (function () { var o = {}; KEYS.forEach(function (k) { var u = img(raw.overlays && raw.overlays[k]); if (u) o[k] = u; }); return o; })(),
+      photo: img(raw.photo),
+      summary: typeof raw.summary === "string" ? raw.summary : "",
+      saved: !!raw.saved
     };
   }
 
@@ -58,5 +65,18 @@ SL.contract = (function () {
     return list.map(record).sort(function (a, b) { return b.takenAt - a.takenAt; });
   }
 
-  return { KEYS: KEYS, analysis: analysis, record: record, records: records };
+  function user(raw) {
+    if (!raw) return null;
+    if (typeof raw.id !== "string" || typeof raw.email !== "string") fail("user");
+    var p = raw.profile || {};
+    return {
+      id: raw.id, email: raw.email,
+      name: typeof raw.name === "string" && raw.name ? raw.name : raw.email.split("@")[0],
+      avatar: img(raw.avatar),
+      editable: "avatar" in raw,
+      profile: { age: typeof p.age === "number" ? p.age : null, gender: ["F", "M", "other"].indexOf(p.gender) > -1 ? p.gender : "", skinType: typeof p.skin_type === "string" ? p.skin_type : "" }
+    };
+  }
+
+  return { KEYS: KEYS, analysis: analysis, record: record, records: records, user: user };
 })();

@@ -1,8 +1,8 @@
 (function () {
   var ui = SL.ui, $ = ui.$, root = document.documentElement;
-  var VIEWS = ["home", "capture", "analyzing", "report", "history", "knowledge", "faq"];
-  var NAV = { home: "home", capture: "home", analyzing: "home", report: "home", history: "history", knowledge: "knowledge", faq: "faq", contact: "contact" };
-  var TITLES = { home: "SkinLens", capture: "拍照", analyzing: "分析中", report: "分析報告", history: "我的紀錄", knowledge: "指標百科", faq: "常見問題", contact: "聯絡我們" };
+  var VIEWS = ["home", "capture", "analyzing", "report", "history", "knowledge", "faq", "login", "account"];
+  var NAV = { home: "home", capture: "home", analyzing: "home", report: "home", history: "history", knowledge: "knowledge", faq: "faq", contact: "faq", login: "account", account: "account" };
+  var TITLES = { home: "SkinLens", capture: "拍照", analyzing: "分析中", report: "分析報告", history: "我的紀錄", knowledge: "指標百科", faq: "問題與聯絡", contact: "問題與聯絡", login: "登入", account: "帳號" };
 
   var mb = $("menuBtn"), menu = $("menu");
   function setMenu(o) { menu.classList.toggle("open", o); mb.setAttribute("aria-expanded", String(o)); if (o) requestAnimationFrame(placeTheme); }
@@ -10,15 +10,17 @@
   document.addEventListener("click", function (e) { if (!menu.contains(e.target)) setMenu(false); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") setMenu(false); });
 
-  var tabbar = document.querySelector(".tabbar"), thumb = tabbar.querySelector(".tab-thumb"), thumbShown = false;
+  var bars = Array.prototype.map.call(document.querySelectorAll(".tabbar, .links"), function (el) { return { el: el, thumb: el.querySelector(".tab-thumb"), shown: false }; });
   function placeTab() {
-    var a = tabbar.querySelector('[aria-current="page"]');
-    if (!a || !a.offsetWidth) { thumb.classList.remove("on"); return; }
-    if (!thumbShown) thumb.classList.add("instant");
-    thumb.style.width = a.offsetWidth + "px";
-    thumb.style.transform = "translateX(" + a.offsetLeft + "px)";
-    thumb.classList.add("on");
-    if (!thumbShown) { void thumb.offsetWidth; thumb.classList.remove("instant"); thumbShown = true; }
+    bars.forEach(function (b) {
+      var a = b.el.querySelector('[aria-current="page"]'), t = b.thumb;
+      if (!a || !a.offsetWidth) { t.classList.remove("on"); b.shown = false; return; }
+      if (!b.shown) t.classList.add("instant");
+      t.style.width = a.offsetWidth + "px";
+      t.style.transform = "translateX(" + a.offsetLeft + "px)";
+      t.classList.add("on");
+      if (!b.shown) { void t.offsetWidth; t.classList.remove("instant"); b.shown = true; }
+    });
   }
   addEventListener("resize", placeTab);
 
@@ -26,10 +28,13 @@
     view.querySelectorAll(".stagger").forEach(function (g) { Array.prototype.forEach.call(g.children, function (c, i) { c.style.setProperty("--i", i); }); });
   }
 
-  var booted = false;
+  var booted = false, last = null;
   function show() {
     var key = (location.hash || "#home").slice(1);
-    if (!NAV[key]) key = "home";
+    if (!NAV[key] || (NAV[key] === "account" && !SL.account.supported)) key = "home";
+    if (last === "login" && key !== "login") SL.state.after = null;
+    if (key === "login" && !SL.state.after && last && ["login", "account", "capture", "analyzing"].indexOf(last) < 0) SL.state.after = "#" + last;
+    last = key;
     var v = key === "contact" ? "faq" : key;
     ui.clearTimers(); setMenu(false); SL.dialogs.dismissAll();
     SL.views.capture.stop();
@@ -39,8 +44,7 @@
     document.body.classList.toggle("flow", v === "capture" || v === "analyzing");
     document.title = key === "home" ? "SkinLens" : TITLES[key] + " · SkinLens";
     document.querySelectorAll("[data-nav]").forEach(function (a) {
-      var tgt = key === "contact" && a.closest(".tabbar") ? "faq" : NAV[key];
-      if (a.dataset.nav === tgt) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+      if (a.dataset.nav === NAV[key]) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
     placeTab();
     stagger($("v-" + v));
@@ -98,5 +102,6 @@
   });
 
   addEventListener("hashchange", show);
-  show();
+  var k0 = (location.hash || "").slice(1);
+  if (NAV[k0] === "account" || k0 === "history") SL.account.ready.then(show); else show();
 })();

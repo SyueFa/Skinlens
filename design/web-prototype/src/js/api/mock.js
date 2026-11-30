@@ -90,7 +90,7 @@ SL.apiMock = function () {
   }
 
   return {
-    capabilities: { demo: true, resetDemo: true, sample: true },
+    capabilities: { demo: true, resetDemo: true, sample: true, accounts: true },
 
     sample: function () {
       return { id: "sample", takenAt: "2026-11-29T21:30:00+08:00", source: "camera", demo: true, overall: overallOf(BASE),
@@ -124,7 +124,83 @@ SL.apiMock = function () {
       return wait(null);
     },
 
-    sendContact: function () { return wait({ delivered: false }); }
+    sendContact: function () { return wait({ delivered: false }); },
+
+    auth: (function () {
+      var USERS = P + "users.v1", SESSION = P + "session.v1", MAILRE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+      function fail(m) { return Promise.reject(new Error(m)); }
+      function all() { var u = read(USERS, {}); return u && typeof u === "object" ? u : {}; }
+      function cur() { var e = read(SESSION, null), u = all(); return typeof e === "string" && u[e] ? u[e] : null; }
+      function pub(u) { return u ? { id: "local-" + u.email, email: u.email, name: u.name, avatar: u.avatar || null, profile: u.profile || {} } : null; }
+      function put(u) { var a = all(); a[u.email] = u; if (!write(USERS, a)) throw new Error("這個瀏覽器無法儲存帳號資料"); return pub(u); }
+      function hash(pw) {
+        if (window.crypto && crypto.subtle && window.TextEncoder) {
+          return crypto.subtle.digest("SHA-256", new TextEncoder().encode("skinlens:" + pw)).then(function (b) {
+            return Array.prototype.map.call(new Uint8Array(b), function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
+          });
+        }
+        return Promise.resolve("plain:" + pw);
+      }
+      function need() { var u = cur(); return u ? Promise.resolve(u) : fail("請先登入"); }
+      function square(file) {
+        return new Promise(function (resolve, reject) {
+          var url = URL.createObjectURL(file), img = new Image();
+          img.onload = function () {
+            var s = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement("canvas"); c.width = c.height = 256;
+            c.getContext("2d").drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, 256, 256);
+            URL.revokeObjectURL(url); resolve(c.toDataURL("image/jpeg", .88));
+          };
+          img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("讀不到這張照片，請改用 JPG 或 PNG")); };
+          img.src = url;
+        });
+      }
+      return {
+        me: function () { return wait(pub(cur()), 50); },
+        register: function (email, password, name) {
+          email = (email || "").trim().toLowerCase();
+          if (!MAILRE.test(email)) return fail("Email 格式不正確");
+          if ((password || "").length < 8) return fail("密碼至少 8 個字元");
+          if (all()[email]) return fail("這個 Email 已經註冊過了，請直接登入");
+          return hash(password).then(function (h) {
+            var u = put({ email: email, name: (name || "").trim().slice(0, 30) || email.split("@")[0], pw: h, profile: {}, avatar: null });
+            write(SESSION, email); return wait(u);
+          });
+        },
+        login: function (email, password) {
+          email = (email || "").trim().toLowerCase();
+          var u = all()[email];
+          return hash(password || "").then(function (h) {
+            if (!u || u.pw !== h) throw new Error("Email 或密碼錯誤");
+            write(SESSION, email); return wait(pub(u));
+          });
+        },
+        logout: function () { try { localStorage.removeItem(SESSION); } catch (e) {} return wait(null, 50); },
+        updateProfile: function (d) {
+          return need().then(function (u) {
+            if ("name" in d) { var n = (d.name || "").trim(); if (n.length < 1 || n.length > 30) throw new Error("名稱請填 1~30 個字"); u.name = n; }
+            if ("age" in d || "gender" in d || "skin_type" in d) {
+              var p = {};
+              if (d.age !== "" && d.age != null) { var a = parseInt(d.age, 10); if (!(a >= 10 && a <= 99)) throw new Error("年齡請填 10~99"); p.age = a; }
+              if (["F", "M", "other"].indexOf(d.gender) > -1) p.gender = d.gender;
+              if (["oily", "dry", "combination", "normal", "sensitive"].indexOf(d.skin_type) > -1) p.skin_type = d.skin_type;
+              u.profile = p;
+            }
+            return wait(put(u));
+          });
+        },
+        changePassword: function (current, next) {
+          return need().then(function (u) {
+            return hash(current || "").then(function (h) {
+              if (h !== u.pw) throw new Error("目前的密碼不正確");
+              if ((next || "").length < 8) throw new Error("新密碼至少 8 個字元");
+              return hash(next).then(function (h2) { u.pw = h2; put(u); return wait({ ok: true }); });
+            });
+          });
+        },
+        uploadAvatar: function (file) { return need().then(function (u) { return square(file).then(function (d) { u.avatar = d; return wait(put(u)); }); }); },
+        deleteAvatar: function () { return need().then(function (u) { u.avatar = null; return wait(put(u)); }); }
+      };
+    })()
   };
 
   function toScoresLv(v) { var o = {}; KEYS.forEach(function (k, i) { o[k] = { score: v[i], level: lvOf(v[i]) }; }); return o; }
