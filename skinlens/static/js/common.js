@@ -73,20 +73,19 @@ const SL = (() => {
       </div>`;
   }
 
-  // VISIA 的三種數字 (第 12 節)：百分位 (贏過 %)、病灶數、絕對分數 (有單位的量測值)
+  // 指標卡片的數字：病灶數、量測值 (VISIA 的絕對分數，有單位)。族群百分位 (贏過 %) 不顯示 (docs/規則.md §2)
   const num = v => (Math.abs(v) >= 100 ? Math.round(v) : +v.toFixed(Math.abs(v) >= 10 ? 1 : 2)).toLocaleString();
   function countText(i) {
     if (i.acne) return `痘痘 ${Math.max(i.acne.left, i.acne.right)} 顆/半臉`;
     return i.count_name ? `${esc(i.count_name)}&nbsp;${i.count}` : "";
   }
   function tileNums(i) {
-    return [i.percentile != null ? `贏過 ${i.percentile}%` : "", countText(i),
+    return [countText(i),
             i.absolute ? `${num(i.absolute.value)}&nbsp;${esc(i.absolute.unit)}` : ""].filter(Boolean)
            .map(t => `<span class="text-nowrap">${t}</span>`).join(" · ");   // 每一項不在中間斷行
   }
-  function visiaTable(i, norm) {
+  function visiaTable(i) {
     const rows = [
-      ["百分位", i.percentile != null ? `贏過 ${i.percentile}% 的${norm ? esc(norm.label) : "人"}` : "—"],
       ["病灶數", i.acne ? `左臉 ${i.acne.left} / 右臉 ${i.acne.right} 顆` : i.count_name ? `${esc(i.count_name)} ${i.count} 處` : "— (這項沒有病灶數)"],
       ["量測值", i.absolute ? `${esc(i.absolute.name)} <strong class="tabular">${num(i.absolute.value)}</strong> ${esc(i.absolute.unit)}` : "—"],
       ["0–100 分依據", esc(i.basis || "族群校準")],
@@ -137,7 +136,7 @@ const SL = (() => {
       ${data.priorities?.length ? `
       <div class="sl-card p-4 mb-3">
         <h3 class="h6 fw-bold mb-1"><i class="bi bi-flag"></i> 優先改善</h3>
-        <p class="small text-body-secondary mb-3">${data.norm ? `和${esc(data.norm.label)}比，差距最大的先處理` : "依嚴重程度排序"}；可信度較低的指標排在後面</p>
+        <p class="small text-body-secondary mb-3">分數最低的先處理；可信度較低的指標排在後面</p>
         <ol class="sl-priorities mb-0">${data.priorities.map(p => `
           <li class="mb-2">
             <a href="#acc-${p.key}" class="fw-bold">${esc(p.name)}</a> <span class="small text-body-secondary">(${esc(p.level_name)} · ${esc(p.why)})</span>
@@ -164,9 +163,7 @@ const SL = (() => {
           <div class="sl-card p-3 h-100">
             <h3 class="h6 fw-bold mb-1">各項指標</h3>
             <p class="small text-body-secondary mb-2">分數越高越好 (100 = 沒有這個問題)，點一下看說明。
-              分數下面是 VISIA 的三種數字：贏過多少人 · 病灶數 · 量測值 (追蹤變化請看量測值，重拍時最穩定)</p>
-            ${data.norm ? `<p class="small text-body-secondary mb-2"><i class="bi bi-people"></i> 「贏過」是和<strong>${esc(data.norm.label)}</strong>比
-              (參考族群 ${data.norm.n.toLocaleString()} 人，FFHQ 臉部照片)${data.norm.group === "all" ? "；填寫年齡與性別可以和同齡同性別的人比" : ""}</p>` : ""}
+              分數下面是病灶數 · 量測值 (追蹤變化請看量測值，重拍時最穩定)</p>
             <div class="sl-ind-grid">${inds.map(i => `
               <button class="sl-ind-tile" data-key="${i.key}">
                 <div class="d-flex justify-content-between align-items-start"><span class="fw-bold">${esc(i.name)}${expBadge(i)}</span>${levelBadge(i)}</div>
@@ -201,7 +198,7 @@ const SL = (() => {
                     : i.source === "model" ? `<span class="sl-source-model"><i class="bi bi-patch-check"></i> 已用 AI 模型校正</span>`
                     : i.experimental ? `<span class="text-secondary"><i class="bi bi-exclamation-diamond"></i> 實驗性：尚未經人工標註校正，僅供參考</span>` : "演算法估計值"}
                 </div>
-                ${visiaTable(i, data.norm)}
+                ${visiaTable(i)}
                 ${i.reliability ? `<div class="small mb-2">${relBadge(i)} <span class="text-body-secondary">${esc(i.reliability[2])}</span></div>` : ""}
                 ${(i.quality_notes || []).map(n => `<div class="alert alert-warning py-1 px-2 small mb-2"><i class="bi bi-camera"></i> ${esc(n)}，這項先當參考</div>`).join("")}
                 ${i.personal?.length ? `<h6>你的情況</h6><ul class="sl-personal">${i.personal.map(([s, t]) =>

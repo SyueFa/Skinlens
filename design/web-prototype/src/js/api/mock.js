@@ -1,7 +1,7 @@
 window.SL = window.SL || {};
 
 SL.apiMock = function () {
-  var P = SL.config.storagePrefix, STORE = P + "records.v3", HIDE = P + "hidden.v1", LEGACY = P + "records.v1";
+  var P = SL.config.storagePrefix, STORE = P + "records.v3", HIDE = P + "hidden.v1", LEGACY = P + "records.v1", SEV = P + "records.v2";
   var KEYS = SL.contract.KEYS;
   var SPAN = [[30, 70], [15, 45], [12, 40], [70, 96], [4, 26], [38, 76]], BASE = [52, 28, 22, 88, 9, 62];
   var MAP = { spots: [[36, 32], [58, 24], [70, 44], [40, 58], [66, 62], [52, 72]], redAreas: [[28, 54], [74, 52], [50, 40]], pores: [[50, 54], [45, 60], [55, 60], [36, 50], [64, 50]] };
@@ -16,7 +16,7 @@ SL.apiMock = function () {
   function wait(v, ms) { return new Promise(function (r) { setTimeout(function () { r(v); }, ms || 250); }); }
   function read(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
   function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
-  function lvOf(x) { return x < 15 ? 0 : x < 35 ? 1 : x < 55 ? 2 : x < 75 ? 3 : 4; }
+  function lvOf(x) { return x < 20 ? 0 : x < 40 ? 1 : x < 60 ? 2 : x < 80 ? 3 : 4; }
   function overallOf(v) { return Math.round(100 - v.reduce(function (a, b) { return a + b; }, 0) / v.length * .83); }
   function clampV(i, x) { return Math.round(Math.max(SPAN[i][0], Math.min(SPAN[i][1], x))); }
   function rnd(seed) { seed = seed >>> 0 || 1; return function () { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
@@ -26,6 +26,14 @@ SL.apiMock = function () {
   function seedRecord(r) { return { id: r.id, takenAt: r.takenAt, source: r.source, note: r.note, unevenLight: r.unevenLight, overall: overallOf(r.v), scores: toScores(r.v) }; }
 
   function migrate() {
+    var sev = read(SEV, null);
+    if (Array.isArray(sev)) {
+      write(STORE, read(STORE, []).concat(sev.filter(function (r) { return r && r.scores; }).map(function (r) {
+        var s = {}; KEYS.forEach(function (k) { s[k] = typeof r.scores[k] === "number" ? 100 - r.scores[k] : r.scores[k]; });
+        return Object.assign({}, r, { scores: s });
+      })));
+      try { localStorage.removeItem(SEV); } catch (e) {}
+    }
     var old = read(LEGACY, null);
     if (!Array.isArray(old)) return;
     var y = new Date().getFullYear(), mine = read(STORE, []);

@@ -33,6 +33,7 @@ PROXY=http://localhost:5000 node design/web-prototype/tools/dev-server.js
 | 報告 | 同上的回應 | 指標分數用後端的 `score`（0–100，越高越好，前端不換算），`level` 直接沿用；`quality.warnings` 顯示為拍攝品質提醒；各指標的 `overlay` 顯示在「問題在哪裡」 |
 | 儲存 | `POST /api/history`（`token` = 分析回傳的 `save_token`、`file` = 當初那張照片） | 分析時後端不存任何東西；會員按「儲存到我的紀錄」才存（含原圖）。未登入：按鈕導向原型的登入頁 |
 | 我的紀錄 | `GET /api/history` | `scores` 是 0–100 分（越高越好），直接用；`device` (沒有時用 `source`)、`lighting`、`uneven_light` 組成說明文字。UV 光源的紀錄沒有 6 項指標，略過不顯示 |
+| 保養建議 | 同上的回應 | 每個指標的 `advice`、`personal`、`doctor`，以及 `priorities`（優先改善與原因）直接顯示；紀錄詳細只有分數，依分數對應的等級顯示和 `skinlens/analysis/knowledge.py` 相同的建議文字 |
 | 刪除 | `DELETE /api/history/<aid>` | 不變 |
 | 聯絡表單 | （沒有） | 隱藏表單，只顯示信箱（「問題與聯絡」合併成一頁） |
 | 登入／註冊／登出 | `POST /api/auth/login`、`/register`、`/logout`，`GET /api/auth/me` | 回應的 `user` 經 `contract.user()` 驗證；右上角顯示頭像與名稱 |
