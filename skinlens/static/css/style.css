@@ -90,6 +90,14 @@ body { line-height: 1.7; }
 .sl-advice h6 { font-weight: 700; margin-top: .9rem; }
 .sl-advice ul { padding-left: 1.2rem; margin-bottom: .3rem; }
 .sl-doctor { color: var(--sl-l4); font-size: .9rem; }
+/* 可信度標籤 (已驗證 / 準確度中等 / 僅供參考) 與個人化建議 */
+.sl-rel { display: inline-block; font-size: .72rem; line-height: 1.4; white-space: nowrap; }
+.sl-rel-verified { color: var(--sl-l0); }
+.sl-rel-partial { color: #9a7316; }
+.sl-rel-reference { color: var(--bs-secondary-color, #6c757d); }
+.sl-personal li { margin-bottom: .4rem; }
+.sl-personal span { color: var(--bs-secondary-color, #555); }
+.sl-priorities { padding-left: 1.2rem; }
 .sl-source-model { color: var(--sl-primary); font-weight: 600; }
 
 /* 進度 */

@@ -127,7 +127,97 @@ GENERAL_TIPS = [
     "新產品一次只加一樣，先在耳後或下顎測試 2~3 天",
     "酸類、A 醇、高濃度維他命 C 不要同一時段疊加，避免刺激",
     "睡眠、壓力、飲食與抽菸都會反映在皮膚上",
+    "保養 8~12 週後再測一次比較效果；用同一支手機、同一個地點與燈光，結果才能比",
 ]
+
+# ---------------------------------------------------------------- 可信度 (依公開資料集作者標註的驗證結果，README「準確度」)
+RELIABILITY = {
+    "wrinkles": ("verified", "已驗證", "和 FFHQ-Wrinkle 人工答案比，分數平均差約 10 分、相關 0.87"),
+    "red_areas": ("verified", "已驗證", "發炎痘痘 (丘疹、膿皰) 找得到，偵測結果是隨機的 2.6~3.1 倍集中"),
+    "spots": ("partial", "準確度中等", "痘疤、痘印找得到 (集中 3.3~3.6 倍)，但密集的雀斑容易漏抓"),
+    "brown_spots": ("partial", "準確度中等", "能部分區分正常皮膚與色斑 (AUC 0.63)，手機沒有偏光片，油光會干擾"),
+    "texture": ("reference", "僅供參考", "和年齡有關 (相關 0.38)，但也受照片清晰度影響；沒有公開的人工答案可驗證"),
+    "pores": ("reference", "僅供參考", "一般手機照片的解析度下毛孔只有 1~2 個像素，數值主要反映照片清晰度"),
+    "uv_spots": ("reference", "實驗性", "需要 365nm UV 燈，尚未驗證"),
+    "porphyrins": ("reference", "實驗性", "需要 365nm UV 燈，尚未驗證"),
+}
+
+# ---------------------------------------------------------------- 個人化建議
+# 門檻 = FFHQ 參考族群 (1,000 張) 子量測的第 75 百分位：超過就算「比一般人明顯」
+SUB_TH = {"inflamed": 11, "red_diffuse": 4.3, "vessel": 0.21, "brown_diffuse": 2.9, "brown_focal": 10}
+# 皺紋各區密度 (每千像素的皺紋線像素) 的第 75 百分位
+WRINKLE_TH = {"forehead": 69, "glabella": 33, "crow": 113, "under_eye": 62, "nasolabial": 95}
+REGION_NAMES = {"forehead": "額頭", "glabella": "眉間", "crow_l": "左眼尾", "crow_r": "右眼尾", "under_eye": "眼下",
+                "nose": "鼻子", "cheek_l": "左臉頰", "cheek_r": "右臉頰", "nasolabial": "法令紋", "chin": "下巴"}
+
+
+def personal_advice(key, r):
+    """依病灶類型與位置，回傳 [(你的情況, 建議), ...]。只看已經算好的子量測，等級低時回傳空的。"""
+    out = []
+    reg = r.get("by_region", {})
+    if key == "spots":
+        b, rd = r.get("brown_count", 0), r.get("red_count", 0)
+        if rd > b and rd >= 3:
+            out.append((f"紅色斑點 ({rd} 個) 比棕色多，多半是痘痘發炎後的紅色痘印",
+                        "痘印會慢慢退：避免摳痘，可用杜鵑花酸或菸鹼醯胺幫助退紅、抗發炎"))
+        elif b >= 3:
+            out.append((f"棕色斑點 ({b} 個) 為主，多半和日曬或發炎後色素沉澱有關",
+                        "防曬是淡斑的前提，再搭配維他命 C、菸鹼醯胺或傳明酸"))
+    elif key == "red_areas":
+        if r.get("inflamed_spots", 0) >= SUB_TH["inflamed"]:
+            out.append((f"有 {r['inflamed_spots']} 個發炎紅點 (比多數人多)，像是發炎中的痘痘",
+                        "痘痘照護：水楊酸疏通毛孔、過氧化苯甲醯 (BPO) 局部抗菌；不要擠"))
+        if r.get("diffuse_pct", 0) >= SUB_TH["red_diffuse"]:
+            out.append((f"大片泛紅約占分析範圍 {r['diffuse_pct']:.0f}%，可能是屏障受損或敏感",
+                        "先暫停酸類與 A 醇 2~4 週，用神經醯胺、積雪草、泛醇修護；洗臉用溫水"))
+        if r.get("vessel_pct", 0) >= SUB_TH["vessel"]:
+            out.append(("看得到明顯的血管線條 (微血管擴張)",
+                        "保養品對微血管擴張效果有限，介意的話可諮詢皮膚科 (例如血管雷射)"))
+    elif key == "brown_spots":
+        if r.get("diffuse_pct", 0) >= SUB_TH["brown_diffuse"]:
+            out.append((f"有大片的色素沉澱 (約 {r['diffuse_pct']:.0f}%)，型態類似肝斑",
+                        "肝斑怕刺激與熱：避免強力去角質、熱敷與三溫暖，可用傳明酸；雷射前務必先給皮膚科醫師判斷"))
+        if r.get("count", 0) >= SUB_TH["brown_focal"]:
+            out.append((f"有 {r['count']} 塊局部色斑，型態類似曬斑或痘痘留下的色素沉澱",
+                        "嚴格防曬，搭配杜鵑花酸、熊果素或維他命 C"))
+    elif key == "wrinkles":
+        dyn = [n for k, n in (("forehead", "額頭"), ("glabella", "眉間")) if reg.get(k, 0) >= WRINKLE_TH[k]]
+        if max(reg.get("crow_l", 0), reg.get("crow_r", 0)) >= WRINKLE_TH["crow"]:
+            dyn.append("眼尾")
+        if dyn:
+            out.append((f"{'、'.join(dyn)}的皺紋比較明顯，多半是表情紋 (動態紋)",
+                        "表情紋和肌肉收縮有關：保濕與 A 醇能改善細紋，明顯的可諮詢醫師 (例如肉毒桿菌素)"))
+        if reg.get("nasolabial", 0) >= WRINKLE_TH["nasolabial"]:
+            out.append(("法令紋比較明顯，和膠原流失、皮膚鬆弛有關 (靜態紋)",
+                        "A 醇、胜肽可改善膚質，但深的法令紋保養品效果有限，介意的話可諮詢醫美 (填充、拉提)"))
+        if reg.get("under_eye", 0) >= WRINKLE_TH["under_eye"]:
+            out.append(("眼下細紋比較明顯", "眼周皮膚薄：用質地溫和的眼霜加強保濕，A 醇從低濃度開始"))
+    return out
+
+
+# ---------------------------------------------------------------- 拍攝品質對各指標的影響 (照片品質警告的關鍵片語 → 受影響的指標)
+# 片語要對應 preprocess / analyzer 產生的警告原文，不能太短：例如「反光較多」的警告裡也有「過曝」兩字、
+# 連拍「比較模糊，沒有計入分數」也有「模糊」，用太短的字會誤標其他指標
+QUALITY_IMPACT = [
+    ("影像模糊", ("wrinkles", "texture", "pores"), "照片偏模糊，細紋、紋理、毛孔可能被低估"),
+    ("反光較多", ("brown_spots", "red_areas"), "臉上反光較多，色斑與泛紅可能不準"),
+    ("光線不均", ("spots", "wrinkles", "brown_spots"), "光線不均，陰影可能被誤判成斑點或皺紋"),
+    ("光線太暗", ("spots", "brown_spots", "texture"), "光線太暗，顏色與細節可能失真"),
+    ("過曝或反光太多", ("spots", "brown_spots", "texture"), "過曝，斑點與紋理可能被洗掉"),
+    ("臉沒有正對鏡頭", ("spots", "wrinkles", "texture", "pores", "brown_spots", "red_areas"), "臉沒有正對鏡頭，部分區域被壓縮"),
+    ("分數差距較大", ("spots", "wrinkles", "texture", "pores", "brown_spots", "red_areas"), "連拍的照片之間差距較大"),
+]
+
+
+def quality_notes(warnings):
+    """照片品質警告 → {指標: [影響說明]}。"""
+    out = {}
+    for w in warnings or []:
+        for kw, inds, note in QUALITY_IMPACT:
+            if kw in w:
+                for k in inds:
+                    out.setdefault(k, []).append(note)
+    return out
 
 DISCLAIMER = ("本系統以一般相機影像進行演算法估計，結果受光線、鏡頭、角度影響，僅供保養參考，"
               "不能取代皮膚科醫師診斷。若有疼痛、快速變化或持續惡化的皮膚問題，請就醫。")
