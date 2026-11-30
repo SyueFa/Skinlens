@@ -1,0 +1,13 @@
+{
+ "encoder": "resnet34",
+ "threshold": 0.7499999999999998,
+ "hayashi_cuts": [
+  13,
+  69,
+  121
+ ],
+ "train_px_per_mm": 5.1,
+ "input": "RGB, ImageNet 標準化, 長寬補到 32 的倍數",
+ "test_lesion_f1": 0.6696,
+ "onnx_max_abs_diff_vs_torch": 2.6702880859375e-05
+}

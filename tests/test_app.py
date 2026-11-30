@@ -159,6 +159,21 @@ def run():
     return check.failed
 
 
+def test_hayashi():
+    """Hayashi 痤瘡分級：每半臉痘痘數 → 等級 → 0–100 嚴重度 (等級對齊 5 級，每 20 分一級，等級內線性)。"""
+    from skinlens.analysis import acne_seg as A
+    t1, t2, t3 = A.conf()["hayashi_cuts"]
+    assert A.hayashi_grade(0) == 0 and A.hayashi_severity(0) == 0
+    assert A.hayashi_grade(1) == 1 and 20 <= A.hayashi_severity(1) < 40           # 輕度
+    assert A.hayashi_grade(t1) == 1 and A.hayashi_severity(t1) == 40.0             # 切點本身還在下一級的下緣
+    assert A.hayashi_grade(t1 + 1) == 2 and 40 <= A.hayashi_severity(t1 + 1) < 60  # 中度
+    assert A.hayashi_grade(t2 + 1) == 3 and 60 <= A.hayashi_severity(t2 + 1) < 80  # 重度
+    assert A.hayashi_grade(t3 + 1) == 4 and 80 <= A.hayashi_severity(t3 + 1) <= 100
+    assert A.hayashi_severity(10 * t3) == 100.0                                     # 上限
+    sev = [A.hayashi_severity(n) for n in range(0, 3 * t3)]
+    assert all(b >= a for a, b in zip(sev, sev[1:]))                                # 痘痘越多分數不會變低
+
+
 def test_personal_advice():
     """個人化建議依病灶類型分流；照片品質警告對應到受影響的指標；優先改善依贏過 % 排、僅供參考的排後面。"""
     from skinlens.analysis.knowledge import personal_advice, quality_notes

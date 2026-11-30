@@ -20,6 +20,7 @@ from ..analysis.knowledge import (INDICATORS as KB, GENERAL_TIPS, DISCLAIMER, RE
 from . import trainer
 
 IMAGE_KEYS = ("original", "preprocessed", "regions_preview")
+HAYASHI_NAMES = ["無", "輕度", "中度", "重度", "極重度"]   # Hayashi 痤瘡分級 (每半臉發炎痘痘數)
 # 存到我的紀錄 (固定規則，見 docs/規則.md)：分析時伺服器什麼都不留，把要存的內容簽章後交給前端；
 # 會員按「存到我的紀錄」時連同原圖送回 (POST /api/history)，驗證簽章、會員、照片雜湊都對才寫入。
 SAVE_TOKEN_MAX_AGE = 3600          # 分析後 1 小時內可以儲存
@@ -310,6 +311,10 @@ def build_report(pp, results, age, lighting, gender=None):
             "severity": r["severity"], "score": round(100 - r["severity"], 1),
             "level": lv, "level_name": lv_name, "count": r["count"], "raw": r["raw"],
             "count_split": ({"棕色": r["brown_count"], "紅色": r["red_count"]} if "brown_count" in r else None),
+            # 紅色區的 AI 痘痘數與 Hayashi 痤瘡分級 (每半臉顆數，取較多的那邊)
+            "acne": ({"left": r["acne_left"], "right": r["acne_right"], "grade": r["hayashi_grade"],
+                      "grade_name": HAYASHI_NAMES[r["hayashi_grade"]], "severity_hayashi": r["severity_hayashi"],
+                      "severity_area": r["severity_area"]} if r.get("acne_method") == "ai" else None),
             "source": r["source"], "percentile": pct.get(k), "experimental": k in EXPERIMENTAL,
             "worst_regions": [w[0] for w in worst if w[1] > 0],
             "what": kb["what"], "causes": kb["causes"], "advice": kb["advice"][lv],

@@ -16,7 +16,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 from skimage.filters import frangi
-from . import chromophore, color, wrinkle_seg
+from . import acne_seg, chromophore, color, wrinkle_seg
 from .preprocess import hires, base_res, to_face_scale
 from skimage.measure import label, regionprops
 
@@ -364,12 +364,47 @@ def detect_red_areas(pp):
 
     mask = diffuse | papules | vessels
     n_valid = max(int(roi.sum()), 1)
-    raw = 100 * mask.sum() / n_valid
+    raw = 100 * mask.sum() / n_valid             # 紅色區面積 % (族群校準曲線是用這個量算的，維持不變)
     intensity = float(z[mask].mean()) if mask.any() else 0.0
-    return _pack("red_areas", raw, n_pap, mask, pp["regions"],
-                 extra={"inflamed_spots": int(n_pap), "intensity": round(intensity, 3),
-                        "diffuse_pct": round(100 * diffuse.sum() / n_valid, 3),
-                        "vessel_pct": round(100 * vessels.sum() / n_valid, 3), "method": "rbx"})
+    extra = {"inflamed_spots": int(n_pap), "intensity": round(intensity, 3),
+             "diffuse_pct": round(100 * diffuse.sum() / n_valid, 3),
+             "vessel_pct": round(100 * vessels.sum() / n_valid, 3), "method": "rbx"}
+    acne = _acne_ai(pp) if acne_seg.available() else None
+    if acne is None:
+        return _pack("red_areas", raw, n_pap, mask, pp["regions"], extra=extra)
+    # 痘痘數改用 AI (ACNE04 測試組 F1 0.642 vs 局部紅點 0.222)：標示圖換成 AI 找到的痘痘，
+    # 嚴重度 = max(紅色區面積的族群校準分數, Hayashi 痤瘡分級換算的分數)
+    a_mask, left, right = acne
+    n_acne = left + right
+    extra.update(inflamed_spots=n_acne, acne_left=left, acne_right=right, acne_method="ai",
+                 hayashi_grade=acne_seg.hayashi_grade(max(left, right)))
+    res = _pack("red_areas", raw, n_acne, diffuse | vessels | a_mask, pp["regions"], extra=extra)
+    hs = acne_seg.hayashi_severity(max(left, right))
+    res["severity_area"], res["severity_hayashi"] = res["severity"], hs
+    res["severity"] = max(res["severity"], hs)
+    return res
+
+
+def _acne_ai(pp):
+    """AI 痘痘偵測 (高解析度臉部，縮放到訓練尺度) → (600 px 臉部座標的痘痘遮罩, 左半臉顆數, 右半臉顆數)。
+    只算皮膚上的 (排除頭髮、眼睛、嘴唇、反光)，以鼻尖為中線分左右；Hayashi 是算每半臉。"""
+    hr = hires(pp)
+    lesions = acne_seg.detect(color.to_srgb(hr["lin"]), hr["ipd"] / MM_PER_IPD)
+    skin = _core(pp) & ~chromophore.invalid_mask(pp, pp["skin"] > 0) & ~_eyelid_mask(pp)
+    H, W = skin.shape
+    m = np.zeros((H, W), np.uint8)
+    cx = float(pp["kp"]["nose"][0])
+    left = right = 0
+    for x, y, r in lesions:
+        fx, fy, fr = x / hr["k"], y / hr["k"], max(1.5, r / hr["k"])
+        if not (0 <= fx < W and 0 <= fy < H and skin[int(fy), int(fx)]):
+            continue
+        cv2.circle(m, (int(round(fx)), int(round(fy))), int(round(fr)), 1, -1)
+        if fx < cx:
+            left += 1
+        else:
+            right += 1
+    return m.astype(bool) & skin, left, right
 
 
 def _detect_red_areas_lab(pp):
