@@ -13,6 +13,12 @@
 
 用法：uv run --extra train python scripts/train_wrinkle_seg.py [--epochs 60]
 輸出：models/wrinkle_seg.pt (權重)、models/wrinkle_seg_metrics.json (分數)、data/wrinkle_seg/test_examples.jpg
+
+兩階段訓練 (FFHQ-Wrinkle 論文的做法，Moon et al. ICPR 2024)：
+  1. 預訓練：--pretrain data/wrinkle_weak (prepare_wrinkle_weak.py 產生)，用自動遮罩 (紋理強度，連續值) 當軟標籤
+     → models/wrinkle_seg_pretrain.pt。照片多 (上萬張)，訓練時才從硬碟讀，不全部載入記憶體
+  2. 微調：--init models/wrinkle_seg_pretrain.pt，其他和一般訓練完全相同 (同樣的 800 / 100 / 100)
+--tag 名稱：輸出改存 wrinkle_seg_<名稱>.pt / _metrics.json / test_examples_<名稱>.jpg，不覆蓋網站正在用的模型。
 """
 import argparse, json, random, sys, time
 from datetime import datetime
@@ -60,6 +66,73 @@ class Crops(Dataset):
         return torch.from_numpy(np.ascontiguousarray(x.transpose(2, 0, 1))), torch.from_numpy(np.ascontiguousarray(y))[None]
 
 
+class WeakCrops(Dataset):
+    """預訓練用：自動遮罩 (0–150 左右的紋理強度) / WEAK_SCALE 截到 0–1 當軟標籤。每次從硬碟讀 (上萬張放不進記憶體)。"""
+    WEAK_SCALE = 100.0
+
+    def __init__(self, dirs, crop):
+        self.dirs, self.crop = dirs, crop
+
+    def __len__(self):
+        return len(self.dirs)
+
+    def __getitem__(self, i):
+        d = self.dirs[i]
+        x = (cv2.imread(str(d / "face.png"))[..., ::-1].astype(np.float32) / 255.0 - MEAN) / STD
+        y = np.clip(cv2.imread(str(d / "weak.png"), cv2.IMREAD_GRAYSCALE).astype(np.float32) / self.WEAK_SCALE, 0, 1)
+        h, w = y.shape
+        c = self.crop
+        if h < c or w < c:
+            ph, pw = max(0, c - h), max(0, c - w)
+            x = np.pad(x, ((0, ph), (0, pw), (0, 0)), mode="reflect"); y = np.pad(y, ((0, ph), (0, pw)))
+            h, w = y.shape
+        r, s = random.randint(0, h - c), random.randint(0, w - c)
+        x, y = x[r:r + c, s:s + c], y[r:r + c, s:s + c]
+        if random.random() < 0.5:
+            x, y = x[:, ::-1], y[:, ::-1]
+        x = x * random.uniform(0.9, 1.1) + random.uniform(-0.1, 0.1)
+        return torch.from_numpy(np.ascontiguousarray(x.transpose(2, 0, 1))), torch.from_numpy(np.ascontiguousarray(y))[None]
+
+
+def pretrain(a, dev):
+    """第 1 階段：自動遮罩預訓練。軟標籤用 BCE (預測紋理強度)；每個 epoch 存檔，可用 --resume 接著跑。"""
+    root = Path(a.pretrain)
+    ids = json.loads((root / "ids.json").read_text(encoding="utf-8"))
+    if a.limit:
+        ids = ids[:a.limit]
+    loader = DataLoader(WeakCrops([root / i for i in ids], a.crop), batch_size=a.batch, shuffle=True,
+                        num_workers=a.workers, persistent_workers=True, pin_memory=True, drop_last=True)
+    model = smp.Unet(a.encoder, encoder_weights="imagenet", classes=1).to(dev)
+    opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=1e-4)
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=a.lr, total_steps=a.epochs * len(loader), pct_start=0.05)
+    out = ROOT / "models" / "wrinkle_seg_pretrain.pt"
+    start = 1
+    if a.resume and out.exists():
+        ck = torch.load(out, map_location=dev)
+        model.load_state_dict(ck["state_dict"]); opt.load_state_dict(ck["opt"]); sched.load_state_dict(ck["sched"])
+        start = ck["epoch"] + 1
+        print(f"接著第 {start} 個 epoch 訓練")
+    print(f"預訓練：{len(ids)} 張自動遮罩，{len(loader)} 步 / epoch，共 {a.epochs} epochs")
+    t0 = time.time()
+    for ep in range(start, a.epochs + 1):
+        model.train()
+        tot = 0.0
+        for step, (x, y) in enumerate(loader, 1):
+            x, y = x.to(dev, non_blocking=True), y.to(dev, non_blocking=True)
+            with torch.autocast("cuda", dtype=torch.bfloat16):
+                logit = model(x)
+            loss = F.binary_cross_entropy_with_logits(logit.float(), y)
+            opt.zero_grad(set_to_none=True)
+            loss.backward()
+            opt.step(); sched.step()
+            tot += loss.item()
+            if step % 200 == 0:
+                print(f"  epoch {ep} step {step}/{len(loader)}  loss {tot / step:.4f}  ({time.time() - t0:.0f}s)", flush=True)
+        torch.save({"state_dict": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
+                    "epoch": ep, "encoder": a.encoder, "n_images": len(ids)}, out)
+        print(f"epoch {ep:3d}  loss {tot / len(loader):.4f}  ({time.time() - t0:.0f}s) → {out.name}", flush=True)
+
+
 @torch.no_grad()
 def predict(model, dirs, dev):
     """整張臉 (補到 32 的倍數) 推論 → 每張的皺紋機率圖。"""
@@ -105,11 +178,20 @@ def main():
     ap.add_argument("--crop", type=int, default=512)
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--encoder", default="resnet34")
+    ap.add_argument("--pretrain", help="第 1 階段：自動遮罩資料夾 (prepare_wrinkle_weak.py 的輸出)")
+    ap.add_argument("--limit", type=int, default=0, help="預訓練只用前 N 張 (試跑用)")
+    ap.add_argument("--workers", type=int, default=8, help="預訓練讀圖的程序數")
+    ap.add_argument("--resume", action="store_true", help="預訓練從上次存檔接著跑")
+    ap.add_argument("--init", help="第 2 階段：從這個權重開始微調 (例如 models/wrinkle_seg_pretrain.pt)")
+    ap.add_argument("--tag", default="", help="輸出檔名加上 _<tag>，不覆蓋網站正在用的模型")
     a = ap.parse_args()
     if not torch.cuda.is_available():
         sys.exit("找不到 CUDA GPU (預期使用本機 RTX 5090)")
     dev = "cuda"
     random.seed(0); np.random.seed(0); torch.manual_seed(0)
+    if a.pretrain:
+        return pretrain(a, dev)
+    sfx = f"_{a.tag}" if a.tag else ""
     data = Path(a.data)
     split = json.loads((data / "split.json").read_text(encoding="utf-8"))
     dirs = {k: [data / i for i in v] for k, v in split.items()}
@@ -119,6 +201,9 @@ def main():
                         num_workers=4, persistent_workers=True, pin_memory=True, drop_last=True)
     val_gt = [load(d)[1] for d in dirs["val"]]
     model = smp.Unet(a.encoder, encoder_weights="imagenet", classes=1).to(dev)
+    if a.init:
+        model.load_state_dict(torch.load(a.init, map_location=dev)["state_dict"])
+        print(f"從 {a.init} 開始微調")
     dice_loss = smp.losses.DiceLoss(mode="binary", from_logits=True)
     pos_weight = torch.tensor([10.0], device=dev)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=1e-4)
@@ -156,10 +241,11 @@ def main():
     for name, m in (("U-Net (AI)", unet), ("Frangi (傳統)", frangi)):
         print(f"{name:14s} {m['dice']:7.4f} {m['iou']:7.4f} {m['tolerant_dice_2px']:12.4f} {m['amount_r']:9.4f}")
 
-    torch.save({"state_dict": best_state, "encoder": a.encoder, "threshold": float(thr)}, ROOT / "models" / "wrinkle_seg.pt")
-    (ROOT / "models" / "wrinkle_seg_metrics.json").write_text(json.dumps({
+    torch.save({"state_dict": best_state, "encoder": a.encoder, "threshold": float(thr)}, ROOT / "models" / f"wrinkle_seg{sfx}.pt")
+    (ROOT / "models" / f"wrinkle_seg{sfx}_metrics.json").write_text(json.dumps({
         "created_at": datetime.now().isoformat(timespec="seconds"), "gpu": torch.cuda.get_device_name(0),
-        "encoder": a.encoder, "epochs": a.epochs, "best_val_dice": round(best, 4), "threshold": round(float(thr), 2),
+        "encoder": a.encoder, "epochs": a.epochs, "init": a.init or "imagenet", "best_val_dice": round(best, 4),
+        "threshold": round(float(thr), 2),
         "split": {k: len(v) for k, v in split.items()}, "test": {"unet": unet, "frangi": frangi}}, indent=1), encoding="utf-8")
 
     # 測試組範例：照片 | 人工答案 | AI | 傳統 (綠 = 對、紅 = 多畫、藍 = 漏掉)
@@ -176,8 +262,8 @@ def main():
     sheet = np.vstack([cv2.resize(r[:h], (r.shape[1] // 2, h // 2)) for r in rows])
     for i, t in enumerate(["photo", "human", "U-Net", "Frangi"]):
         cv2.putText(sheet, t, (i * 300 + 8, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
-    cv2.imwrite(str(data / "test_examples.jpg"), sheet)
-    print(f"→ models/wrinkle_seg.pt、models/wrinkle_seg_metrics.json、{data / 'test_examples.jpg'}")
+    cv2.imwrite(str(data / f"test_examples{sfx}.jpg"), sheet)
+    print(f"→ models/wrinkle_seg{sfx}.pt、models/wrinkle_seg{sfx}_metrics.json、{data / f'test_examples{sfx}.jpg'}")
 
 
 if __name__ == "__main__":
