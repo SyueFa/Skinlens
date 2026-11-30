@@ -52,7 +52,7 @@ src/
     views/account.js       登入、註冊、帳號設定（頭像、名稱、基本資料、密碼）、右上角帳號按鈕
     app.js                 路由（#home、#capture、#login、#account…）、頂部導覽與分頁列的滑塊、選單、外觀設定、重設範例
 docs/API.md                API 規格
-tools/dev-server.js        開發用伺服器 + 參考 API（資料存在記憶體）
+tools/dev-server.js        前端開發工具：本機伺服器 + 模擬 API（資料存在記憶體，不部署）
 build.py                   產生 dist/
 ```
 

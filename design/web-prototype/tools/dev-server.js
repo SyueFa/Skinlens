@@ -1,3 +1,4 @@
+// 前端開發工具：在本機提供原型網頁與模擬 API（或用 PROXY 轉給 Flask）。不會部署，正式後端是 skinlens/ 的 Flask。
 const http = require("http"), fs = require("fs"), path = require("path");
 
 const ROOT = path.join(__dirname, "..", "src");
@@ -12,7 +13,7 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; ch
 const analyses = new Map();
 let records = [];
 
-const level = s => (s < 15 ? 0 : s < 35 ? 1 : s < 55 ? 2 : s < 75 ? 3 : 4);
+const level = v => (v < 20 ? 0 : v < 40 ? 1 : v < 60 ? 2 : v < 80 ? 3 : 4);
 const overall = v => Math.round(100 - v.reduce((a, b) => a + b, 0) / v.length * 0.83);
 
 function send(res, status, body) {

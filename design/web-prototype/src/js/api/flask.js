@@ -41,11 +41,12 @@ SL.apiFlask = function (base) {
   function user(j) { var u = j && j.user; if (u && "avatar" in u) u.avatar = abs(u.avatar); return u; }
 
   function toAnalysis(r, source, original) {
-    var q = r.quality || {}, warnings = Array.isArray(q.warnings) ? q.warnings : [], ind = {}, overlays = {};
+    var q = r.quality || {}, warnings = Array.isArray(q.warnings) ? q.warnings : [], ind = {}, overlays = {}, advice = {};
     (r.indicators || []).forEach(function (i) {
       var k = KEYMAP[i.key]; if (!k) return;
       ind[k] = { score: i.score, level: i.level };          // 後端算好的 0–100 分，越高越好
       if (i.overlay) overlays[k] = abs(i.overlay);
+      advice[k] = { tips: i.advice, personal: i.personal, doctor: i.doctor };
     });
     var id = r.analysis_id || "local-" + Date.now().toString(36);
     var a = {
@@ -62,6 +63,8 @@ SL.apiFlask = function (base) {
       overlays: overlays,
       photo: abs(r.preprocessed || r.original) || null,
       summary: r.summary || "",
+      advice: advice,
+      priorities: Array.isArray(r.priorities) ? r.priorities.map(function (p) { return { key: KEYMAP[p.key], why: p.why }; }).filter(function (p) { return p.key; }) : null,
       saved: !!r.saved_to_history
     };
     cache[id] = a;

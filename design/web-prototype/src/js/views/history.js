@@ -35,10 +35,9 @@
     return loading;
   }
 
-  function chg(diff, lowerBetter) {
+  function chg(diff) {
     if (!diff) return ["same", "持平"];
-    var good = lowerBetter ? diff < 0 : diff > 0;
-    return [good ? "good" : "bad", lowerBetter ? (diff < 0 ? "▼ 變淡" : "▲ 變明顯") : (diff > 0 ? "▲ 進步" : "▼ 退步")];
+    return diff > 0 ? ["good", "▲ 進步"] : ["bad", "▼ 退步"];
   }
   function pair() {
     var p = S.pick.map(byId).sort(function (a, b) { return a.takenAt - b.takenAt; });
@@ -49,21 +48,22 @@
     var R = S.records || [], ok = S.pick.length === 2 && R.length >= 2;
     $("cmpBtn").setAttribute("aria-disabled", String(!ok));
     $("cmpText").textContent = ok ? "已選 2 筆：" + ui.fmt.day(pair()[0].takenAt) + " 與 " + ui.fmt.day(pair()[1].takenAt) : R.length < 2 ? "至少需要 2 筆紀錄才能比較" : "已選 " + S.pick.length + " 筆，請勾 2 筆";
-    if (!ok) {
-      $("dLabel").textContent = "";
-      $("dVerdict").textContent = R.length < 2 ? "至少要有 2 筆紀錄才能比較" : "勾選 2 筆紀錄來比較變化";
-      ui.fill($("delta"), []);
-      return;
-    }
-    var a = pair()[0], b = pair()[1], diff = Math.round(b.overall - a.overall);
-    $("dLabel").textContent = "和 " + ui.fmt.day(a.takenAt) + " 相比（" + ui.fmt.day(b.takenAt) + "）";
-    $("dVerdict").textContent = diff === 0 ? "整體分數持平" : "整體" + (diff > 0 ? "進步 " : "退步 ") + Math.abs(diff) + " 分";
-    var rows = KEYS.map(function (k, i) { return [C.indicators[i].name, a.scores[k], b.scores[k], b.scores[k] - a.scores[k]]; })
-      .sort(function (x, y) { return Math.abs(y[3]) - Math.abs(x[3]); }).slice(0, 3);
-    ui.fill($("delta"), rows.map(function (r) {
-      var c = chg(r[3], false);
-      return ui.mk("div", null, [ui.mk("span", { text: r[0] }), ui.mk("span", { class: "sub num", text: r[1] + " → " + r[2] }), ui.mk("span", { class: "chg " + c[0], text: c[1] })]);
-    }));
+  }
+
+  function lv(s) { return s > 80 ? 0 : s > 60 ? 1 : s > 40 ? 2 : s > 20 ? 3 : 4; }
+  function detail(r) {
+    var o = Math.round(r.overall), ind = {}, list = ui.mk("div", { class: "dt-ind" });
+    KEYS.forEach(function (k) { ind[k] = { score: r.scores[k], level: lv(r.scores[k]) }; });
+    SL.advice.render(list, ind, null, null, "det");
+    D.openSheet(ui.fmt.full(r.takenAt), [
+      ui.mk("p", { class: "sub", style: "margin-bottom:14px", text: r.note }),
+      ui.mk("div", { class: "dt-sum" }, [
+        ui.mk("span", { class: "pts" }, [o, ui.mk("span", { text: "分" })]),
+        ui.mk("span", null, [ui.mk("b", { text: "整體" + (o >= 75 ? "良好" : o >= 55 ? "中等" : "需要留意") }), ui.mk("small", { text: "分數越高越好，滿分 100" })])
+      ]),
+      r.unevenLight ? ui.mk("div", { class: "note" }, [ui.mk("b", { text: "光線不均" }), "這次拍攝時光線不太均勻，斑點與紅色區的分數可能偏低。"]) : null,
+      list
+    ]);
   }
 
   function chart() {
@@ -112,13 +112,15 @@
     $("recCount").textContent = "全部紀錄（" + R.length + "）";
     $("recs").hidden = none; $("recEmpty").hidden = !none || !S.records;
     $("editBtn").hidden = none; $("recHint").hidden = none || editing;
-    $("dVerdict").closest(".box").hidden = none;
     document.querySelector("#v-history .cmp").hidden = none;
     ui.fill($("recs"), R.map(function (r) {
       var id = "rec-" + r.id;
       var info = [ui.mk("span", { class: "grow" }, [label(r), ui.mk("small", { text: r.note })]), ui.mk("span", { class: "pts" }, [Math.round(r.overall), ui.mk("span", { text: "分" })])];
       if (editing) return ui.mk("div", { class: "row" }, [ui.mk("button", { class: "del", type: "button", "data-id": r.id, "aria-label": "刪除 " + label(r) + " 的紀錄" })].concat(info));
-      return ui.mk("label", { class: "row", for: id }, [ui.mk("input", { class: "chk", type: "checkbox", id: id, "data-id": r.id, checked: S.pick.indexOf(r.id) > -1 })].concat(info));
+      return ui.mk("div", { class: "row rec" }, [
+        ui.mk("label", { class: "pick", for: id }, [ui.mk("input", { class: "chk", type: "checkbox", id: id, "data-id": r.id, checked: S.pick.indexOf(r.id) > -1, "aria-label": "選取 " + label(r) + " 來比較" })]),
+        ui.mk("button", { class: "open", type: "button", "data-id": r.id, "aria-label": label(r) + "，" + Math.round(r.overall) + " 分，查看各項分數" }, info.concat(ui.mk("span", { class: "chev", "aria-hidden": "true", text: "›" })))
+      ]);
     }));
     summary();
     if ($("v-history").classList.contains("active")) chart();
@@ -151,6 +153,8 @@
   });
 
   $("recs").addEventListener("click", function (e) {
+    var o = e.target.closest(".open");
+    if (o) { var x = byId(o.dataset.id); if (x) detail(x); return; }
     var b = e.target.closest(".del"); if (!b) return;
     var r = byId(b.dataset.id); if (!r) return;
     D.ask("刪除這筆紀錄？", label(r) + " 的分析結果會從這台裝置刪除，無法復原。", "刪除", function () {
@@ -168,13 +172,13 @@
 
   $("cmpBtn").addEventListener("click", function () {
     if (S.pick.length !== 2) return;
-    var a = pair()[0], b = pair()[1], oc = chg(Math.round(b.overall - a.overall), false);
+    var a = pair()[0], b = pair()[1], oc = chg(Math.round(b.overall - a.overall));
     var row = function (t, x, y, c) { return ui.mk("tr", null, [ui.mk("th", { text: t }), ui.mk("td", { class: "num", text: x }), ui.mk("td", { class: "num", text: y }), ui.mk("td", null, [ui.mk("span", { class: "chg " + c[0], text: c[1] })])]); };
     D.openSheet(ui.fmt.day(a.takenAt) + " → " + ui.fmt.day(b.takenAt), [
       ui.mk("p", { class: "sub", style: "margin-bottom:12px", text: a.note + " → " + b.note }),
       ui.mk("div", { class: "tbl-wrap" }, [ui.mk("table", { class: "tbl" }, [
         ui.mk("thead", null, [ui.mk("tr", null, [ui.mk("th", { text: "指標" }), ui.mk("th", { class: "num", text: ui.fmt.day(a.takenAt) }), ui.mk("th", { class: "num", text: ui.fmt.day(b.takenAt) }), ui.mk("th", { text: "變化" })])]),
-        ui.mk("tbody", null, [row("整體分數", Math.round(a.overall), Math.round(b.overall), oc)].concat(KEYS.map(function (k, i) { return row(C.indicators[i].name, a.scores[k], b.scores[k], chg(b.scores[k] - a.scores[k], false)); })))
+        ui.mk("tbody", null, [row("整體分數", Math.round(a.overall), Math.round(b.overall), oc)].concat(KEYS.map(function (k, i) { return row(C.indicators[i].name, a.scores[k], b.scores[k], chg(b.scores[k] - a.scores[k])); })))
       ])]),
       a.note !== b.note ? ui.mk("div", { class: "note" }, [ui.mk("b", { text: "光源不同" }), "兩次的拍攝光線不一樣，斑點與紅色區的差異可能來自光線，不一定是膚況改變。"]) : null
     ]);
