@@ -49,6 +49,8 @@ def score_basis(k, r):
     """0–100 分的依據 (第 14.4b 節)：套用醫學標準的寫標準名稱，其他是族群校準。"""
     if k == "spots" and r.get("pahpi"):
         return "混合計分 (痘疤類仿 PAHPI：數量、大小、深淺 + 其他斑點：數量)"
+    if k == "red_areas" and r.get("rasi"):
+        return "仿 RASI 混合計分 (泛紅 + 痘痘 + 微血管)"
     if k == "red_areas" and r.get("acne_method") == "ai" and r.get("severity_hayashi", -1) >= r.get("severity_area", 0):
         return "Hayashi 痤瘡分級"
     if r.get("source") == "model":

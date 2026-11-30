@@ -192,6 +192,7 @@ def test_visia_numbers():
     assert A.score_basis("red_areas", red) == "Hayashi 痤瘡分級"
     assert A.score_basis("red_areas", {**red, "severity_hayashi": 10}) == "族群校準"
     assert A.score_basis("wrinkles", {"method": "unet", "source": "ai_seg"}) == "人工標註校準"
+    assert A.score_basis("red_areas", {**red, "rasi": {"total": 4.0}}).startswith("仿 RASI")
     assert _absolute("pores", {"raw": 12.5})["value"] == 12.5 and _absolute("wrinkles", {"raw": 0.01}) is None
     m = np.zeros((100, 100), bool)
     m[50, 10:60] = True                                                             # 50 px 的橫線
