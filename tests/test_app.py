@@ -156,6 +156,26 @@ def run():
     return check.failed
 
 
+def test_personal_advice():
+    """個人化建議依病灶類型分流；照片品質警告對應到受影響的指標；優先改善依贏過 % 排、僅供參考的排後面。"""
+    from skinlens.analysis.knowledge import personal_advice, quality_notes
+    from skinlens.services.analyzer import _priorities
+    red = personal_advice("red_areas", {"inflamed_spots": 20, "diffuse_pct": 1.0, "vessel_pct": 0.5, "by_region": {}})
+    assert len(red) == 2 and "發炎" in red[0][0] and "血管" in red[1][0]            # 發炎紅點 + 血管，沒有大片泛紅
+    assert "紅色" in personal_advice("spots", {"brown_count": 2, "red_count": 9, "by_region": {}})[0][0]
+    assert personal_advice("red_areas", {"inflamed_spots": 1, "diffuse_pct": 0, "vessel_pct": 0, "by_region": {}}) == []
+    wr = personal_advice("wrinkles", {"by_region": {"forehead": 200, "nasolabial": 300}})
+    assert "表情紋" in wr[0][0] and "靜態紋" in wr[1][0]
+    q = quality_notes(["影像模糊，細紋與毛孔可能偵測不準", "臉上反光較多 (油光或過曝，占皮膚 15%)"])
+    assert set(q) == {"wrinkles", "texture", "pores", "brown_spots", "red_areas"}     # 反光警告裡的「過曝」不能誤觸
+    assert quality_notes(["連拍 3 張中有 1 張比較模糊 (可能晃到)，沒有計入分數"]) == {}  # 沒計分的那張不影響
+    ind = lambda k, pct, rel, lv=3: {"key": k, "name": k, "level": lv, "level_name": "明顯", "severity": 70, "percentile": pct,
+                                     "experimental": False, "reliability": [rel, "", ""], "personal": [], "advice": ["a"]}
+    pr = _priorities([ind("pores", 1, "reference"), ind("spots", 30, "partial"), ind("red", 10, "verified"),
+                      ind("ok", 5, "verified", lv=1)], {"label": "所有人"})
+    assert [p["key"] for p in pr] == ["red", "spots", "pores"]                     # 等級輕微的不列；毛孔 1% 但僅供參考排最後
+
+
 def test_lesion_match():
     """病灶比對：一對一配對；沒對到答案、但對到「還沒看過的候選點」的偵測結果不計入正確率。"""
     from skinlens.services import lesions as L
