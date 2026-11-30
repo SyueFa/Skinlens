@@ -16,7 +16,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 from skimage.filters import frangi
-from . import acne_seg, chromophore, color, wrinkle_seg
+from . import acne_seg, chromophore, color, pahpi, wrinkle_seg
 from .preprocess import hires, base_res, to_face_scale
 from skimage.measure import label, regionprops
 
@@ -245,15 +245,36 @@ def detect_spots(pp):
     mask, n = _filter_components(cand, 10, 900, max_ecc=0.93, min_solidity=SPOT_MIN_SOLIDITY)
     lab_img = label(mask)
     n_brown = n_red = 0
+    px_mm = pp["ipd"] / MM_PER_IPD
+    spot_list = []          # 每一顆：中心 (臉部座標)、直徑 mm、顏色、深淺 (比周圍高出幾個標準差)；仿 PAHPI 計分用
     for r in regionprops(lab_img):
         sel = lab_img == r.label
-        if zm[sel].mean() >= zh[sel].mean():
-            n_brown += 1
-        else:
-            n_red += 1
+        m_z, h_z = float(zm[sel].mean()), float(zh[sel].mean())
+        brown = m_z >= h_z
+        n_brown += brown
+        n_red += not brown
+        spot_list.append({"x": round(float(r.centroid[1]), 1), "y": round(float(r.centroid[0]), 1),
+                          "d_mm": round(2 * np.sqrt(r.area / np.pi) / px_mm, 2), "color": "brown" if brown else "red",
+                          "z": round(max(m_z, h_z), 2)})
     raw = 100 * mask.sum() / max(int(roi.sum()), 1)
-    return _pack("spots", raw, n, mask, pp["regions"],
-                 extra={"brown_count": n_brown, "red_count": n_red, "method": "chromophore"})
+    extra = {"brown_count": n_brown, "red_count": n_red, "method": "chromophore", "spot_list": spot_list}
+    if not acne_seg.available():
+        return _pack("spots", raw, n, mask, pp["regions"], extra=extra)
+    # 痘疤類 = 和痘痘 AI 偵測範圍距離 ≤ SCAR_NEAR_MM 的斑點，其餘是其他斑點 (雀斑等)；再仿 PAHPI 計分 (pahpi.py)
+    amask = _acne_ai(pp)[0].astype(np.uint8)
+    dist = cv2.distanceTransform(1 - amask, cv2.DIST_L2, 3) / px_mm if amask.any() else None
+    H, W = amask.shape
+    for sp in spot_list:
+        near = dist is not None and dist[min(int(sp["y"]), H - 1), min(int(sp["x"]), W - 1)] <= pahpi.SCAR_NEAR_MM
+        sp["cls"] = "scar" if near else "other"
+    extra["scar_count"] = sum(sp["cls"] == "scar" for sp in spot_list)
+    extra["other_count"] = len(spot_list) - extra["scar_count"]
+    res = _pack("spots", raw, n, mask, pp["regions"], extra=extra)
+    res["pahpi_measure"] = pahpi.measure(spot_list)
+    r = pahpi.score(res["pahpi_measure"])
+    if r is not None:
+        res["severity_area"], res["pahpi"], res["severity"] = res["severity"], r, r["severity"]
+    return res
 
 
 def _detect_spots_lab(pp):
@@ -387,7 +408,10 @@ def detect_red_areas(pp):
 
 def _acne_ai(pp):
     """AI 痘痘偵測 (高解析度臉部，縮放到訓練尺度) → (600 px 臉部座標的痘痘遮罩, 左半臉顆數, 右半臉顆數)。
-    只算皮膚上的 (排除頭髮、眼睛、嘴唇、反光)，以鼻尖為中線分左右；Hayashi 是算每半臉。"""
+    只算皮膚上的 (排除頭髮、眼睛、嘴唇、反光)，以鼻尖為中線分左右；Hayashi 是算每半臉。
+    同一張照片只跑一次 (斑點的痘疤分類、紅色區共用)。"""
+    if "_acne_ai" in pp:
+        return pp["_acne_ai"]
     hr = hires(pp)
     lesions = acne_seg.detect(color.to_srgb(hr["lin"]), hr["ipd"] / MM_PER_IPD)
     skin = _core(pp) & ~chromophore.invalid_mask(pp, pp["skin"] > 0) & ~_eyelid_mask(pp)
@@ -404,7 +428,8 @@ def _acne_ai(pp):
             left += 1
         else:
             right += 1
-    return m.astype(bool) & skin, left, right
+    pp["_acne_ai"] = (m.astype(bool) & skin, left, right)
+    return pp["_acne_ai"]
 
 
 def _detect_red_areas_lab(pp):

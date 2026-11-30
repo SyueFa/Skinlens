@@ -47,6 +47,8 @@ def absolute(k, r):
 
 def score_basis(k, r):
     """0–100 分的依據 (第 14.4b 節)：套用醫學標準的寫標準名稱，其他是族群校準。"""
+    if k == "spots" and r.get("pahpi"):
+        return "混合計分 (痘疤類仿 PAHPI：數量、大小、深淺 + 其他斑點：數量)"
     if k == "red_areas" and r.get("acne_method") == "ai" and r.get("severity_hayashi", -1) >= r.get("severity_area", 0):
         return "Hayashi 痤瘡分級"
     if r.get("source") == "model":
@@ -338,7 +340,8 @@ def build_report(pp, results, age, lighting, gender=None):
             "key": k, "name": kb["name"], "en": kb["en"],
             "severity": r["severity"], "score": round(100 - r["severity"], 1),
             "level": lv, "level_name": lv_name, "count": r["count"], "raw": r["raw"],
-            "count_split": ({"棕色": r["brown_count"], "紅色": r["red_count"]} if "brown_count" in r else None),
+            "count_split": ({"痘疤類 (靠近痘痘)": r["scar_count"], "其他斑點 (雀斑等)": r["other_count"]} if "scar_count" in r
+                            else {"棕色": r["brown_count"], "紅色": r["red_count"]} if "brown_count" in r else None),
             # 紅色區的 AI 痘痘數與 Hayashi 痤瘡分級 (每半臉顆數，取較多的那邊)
             "acne": ({"left": r["acne_left"], "right": r["acne_right"], "grade": r["hayashi_grade"],
                       "grade_name": HAYASHI_NAMES[r["hayashi_grade"]], "severity_hayashi": r["severity_hayashi"],
