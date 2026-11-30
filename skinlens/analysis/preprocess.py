@@ -354,6 +354,8 @@ def flatten_lighting(pp):
     sk = field[m]
     info = {"lr_stops": round(float(abs(cl - cr) / np.log(2)), 3) if cl is not None and cr is not None else 0.0,
             "range_stops": round(float(np.percentile(sk, 95) - np.percentile(sk, 5)) / np.log(2), 3),
+            # 照片畫面的哪一邊比較亮 (臉部座標只轉正、沒有鏡像，畫面左 = 照片左)
+            "brighter_side": ("left" if cl > cr else "right") if cl is not None and cr is not None else None,
             "ok": True}
     return flat.astype(np.float32), info, gain
 

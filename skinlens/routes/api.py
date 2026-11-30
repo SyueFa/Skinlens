@@ -65,9 +65,11 @@ def analyze():
     capture = _capture_info(form.get("capture"))
     # 正臉連拍：file 是第一張，bursts 是接著拍的其他張 (每張各自分析、取中位數)
     bursts = [b for b in (x.read() for x in request.files.getlist("bursts")[:MAX_BURSTS]) if b]
+    source = form.get("source") if form.get("source") in ("camera", "photo") else None   # 相機拍的 / 相簿上傳
     try:
         report = analyzer.analyze(data, lighting, age, gender, skin_type, consent, user=g.user,
-                                  frames=frames, device=device, sides=sides, capture=capture, bursts=bursts)
+                                  frames=frames, device=device, sides=sides, capture=capture, bursts=bursts,
+                                  source=source)
     except ValueError as e:          # 讀不到圖、找不到臉等
         return jsonify(error=str(e)), 422
     return jsonify(report)
@@ -88,6 +90,7 @@ def history():
     return jsonify([{
         "id": str(a["_id"]), "created_at": a["created_at"].isoformat(), "lighting": a["lighting"],
         "overall_score": a["overall_score"], "summary": a["summary"], "device": a.get("device"),
+        "source": a.get("source"), "uneven_light": bool(a.get("light_uneven")),
         "scores": {k: round(100 - v["severity"], 1) for k, v in a["results"].items()},
     } for a in rows])
 

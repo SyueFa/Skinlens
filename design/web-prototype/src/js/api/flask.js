@@ -4,6 +4,17 @@ SL.apiFlask = function (base) {
   base = base.replace(/\/$/, "");
   var KEYMAP = { spots: "spots", wrinkles: "wrinkles", texture: "texture", pores: "pores", brown_spots: "brownSpots", red_areas: "redAreas" };
   var LIGHTING = { standard: "一般光線", uv: "UV 光源" };
+  var SOURCE = { camera: "前鏡頭", photo: "相簿照片" };
+
+  // 網頁相機拍的照片沒有 EXIF，從瀏覽器資訊推測裝置 (同 skinlens/static/js/capture.js)，紀錄才能提醒「兩次用不同手機拍」
+  function deviceLabel() {
+    var ua = navigator.userAgent, android = ua.match(/Android [\d.]+; ([^;)]+?)(?: Build|\))/);
+    if (android && android[1] !== "K") return android[1].trim();
+    if (/iPhone/.test(ua)) return "iPhone";
+    if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "iPad";
+    if (/Android/.test(ua)) return "Android";
+    return /Mac/.test(ua) ? "Mac 網路攝影機" : /Windows/.test(ua) ? "Windows 網路攝影機" : null;
+  }
   var cache = {};
 
   function ApiError(status, message) { var e = new Error(message); e.status = status; return e; }
@@ -44,7 +55,8 @@ SL.apiFlask = function (base) {
       demo: false,
       overall: r.overall_score,
       indicators: ind,
-      lighting: { uneven: warnings.some(function (w) { return /光線不均/.test(w); }), brighterSide: null, stops: q.light_lr_stops || 0 },
+      lighting: { uneven: q.light_uneven != null ? !!q.light_uneven : warnings.some(function (w) { return /光線不均/.test(w); }),
+                  brighterSide: q.light_brighter_side || null, stops: q.light_lr_stops || 0 },
       regions: {},
       warnings: warnings,
       overlays: overlays,
@@ -62,9 +74,9 @@ SL.apiFlask = function (base) {
     return {
       id: h.id,
       takenAt: h.created_at,
-      source: "camera",
-      note: [h.device || "未記錄裝置", LIGHTING[h.lighting] || h.lighting].filter(Boolean).join(" · "),
-      unevenLight: false,
+      source: h.source === "photo" ? "photo" : "camera",
+      note: [h.device || SOURCE[h.source] || "未記錄裝置", LIGHTING[h.lighting] || h.lighting, h.uneven_light ? "光線不均" : ""].filter(Boolean).join(" · "),
+      unevenLight: !!h.uneven_light,
       overall: h.overall_score,
       scores: scores
     };
@@ -81,11 +93,16 @@ SL.apiFlask = function (base) {
       if (fr.left) f.append("sides", fr.left);
       if (fr.right) f.append("sides", fr.right);
       f.append("lighting", "standard");
+      f.append("source", input.source === "camera" ? "camera" : "photo");
+      if (input.source === "camera" && deviceLabel()) f.append("device", deviceLabel());   // 相簿照片由後端讀 EXIF
       return req("POST", "/analyze", f).then(function (r) { return toAnalysis(r, input.source); });
     },
 
     listRecords: function () {
-      return req("GET", "/history").then(function (list) { return Array.isArray(list) ? list.map(toRecord) : list; });
+      // UV 光源的紀錄只有紫外線色斑、紫質兩項，沒有原型要的 6 項；放進來會讓整個列表驗證失敗，所以略過
+      return req("GET", "/history").then(function (list) {
+        return Array.isArray(list) ? list.filter(function (h) { return Object.keys(KEYMAP).every(function (k) { return h.scores && typeof h.scores[k] === "number"; }); }).map(toRecord) : list;
+      });
     },
 
     saveRecord: function (analysisId) {

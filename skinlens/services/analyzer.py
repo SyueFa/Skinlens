@@ -113,6 +113,8 @@ def extract(data: bytes, lighting="standard", frames=None, device=None, frame_pp
         pp["quality"]["ok"] = False
     light = pp["light"]
     pp["quality"]["light_lr_stops"] = round(light["lr_stops"], 2)
+    pp["quality"]["light_brighter_side"] = light.get("brighter_side")
+    pp["quality"]["light_uneven"] = bool(light["lr_stops"] > LIGHT_WARN_STOPS)
     pp["quality"]["light_range_stops"] = round(light["range_stops"], 2)
     if light["lr_stops"] > LIGHT_WARN_STOPS:
         pp["quality"]["warnings"].append(
@@ -402,8 +404,9 @@ def save_capture_local(data, frames, sides, pp, results, report, device, bursts=
 
 
 def analyze(data: bytes, lighting="standard", age=None, gender=None, skin_type=None, consent=False, user=None,
-            frames=None, device=None, sides=None, capture=None, bursts=None):
+            frames=None, device=None, sides=None, capture=None, bursts=None, source=None):
     """網站上傳分析。會員 → 存入歷史紀錄；勾選同意 → 照片另存訓練資料池。
+    source：camera (網頁相機拍的) / photo (相簿上傳)，存進紀錄給前端顯示。
     frames：網頁拍照流程的睜眼影格，用來校色閉眼照片。sides：左、右轉的側臉照片 (補充分析)。
     capture：拍照流程記錄的拍攝方式 (真正拍照 / 影片畫面) 與解析度，存進照片品質資訊。
     bursts：同一次連拍的其他正臉照片 (data 是第一張)。有給就每張各自分析、取中位數 (combine_burst)。"""
@@ -441,6 +444,7 @@ def analyze(data: bytes, lighting="standard", age=None, gender=None, skin_type=N
     if user or consent:
         doc = {"user_id": user["_id"] if user else None, "image_id": image_id, "lighting": lighting,
                "age": age, "gender": gender, "skin_type": skin_type, "device": pp["quality"]["device"],
+               "source": source, "light_uneven": pp["quality"].get("light_uneven", False),
                "overall_score": report["overall_score"], "summary": report["summary"],
                "results": {k: {"severity": r["severity"], "raw": r["raw"], "count": r["count"], "source": r["source"]}
                            for k, r in results.items()},
