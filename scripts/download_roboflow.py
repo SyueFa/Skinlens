@@ -36,6 +36,9 @@ DATASETS = {
     "face_skin_problems": ("dental-caries-mlx7r", "face-skin-problems", "毛孔等多類別偵測框"),
     "skin_data": ("skin-tjdtw", "skin-data-rqqqz", "毛孔、肝斑、乾燥、油性 (小)"),
     "face_skin_diseases": ("facial-skin-dataset", "face-skin-diseases", "紅色區：整張分類 (痤瘡、酒糟…)"),
+    # 原作者 (melasma-ne9vc/melasma-segmentation-z3raq) 最新版被拉伸成 640×640 + 對比拉伸 (會改變顏色)，
+    # 所以 fork 後產生版本 1 (不做前處理、不做增強)
+    "melasma_seg": ("jwiw-euw", "melasma-segmentation-z3raq-a6neh", "棕色斑：肝斑範圍分割 (539 張、551 個肝斑)"),
 }
 
 
