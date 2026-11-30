@@ -1,5 +1,7 @@
 # SkinLens API 規格（前端 ↔ 後端）
 
+> 目前的 Flask 網站不使用這份規格：原型透過 `src/js/api/flask.js` 直接接現有的 `/api/analyze`、`/api/history`（見 `design/README.md`）。這份規格保留給之後重新設計 API 時參考，設定 `apiStyle: "spec"` 即會改用 `http.js`。
+
 前端只透過 `SL.api` 這組介面取資料，實作有兩份，對外行為完全一樣：
 
 - `src/js/api/mock.js`：瀏覽器內的模擬後端，用 localStorage 存資料。`config.apiBase` 留空時使用。
@@ -179,4 +181,5 @@
 |---|---|---|---|
 | `sample` | ✓ | ✗ | 直接打開報告頁、還沒做過分析時，mock 會顯示範例報告；http 模式會導回拍照頁 |
 | `resetDemo` | ✓ | ✗ | 「更多」選單的「重設範例資料」只在 mock 模式出現 |
-| `demo` | ✓ | ✗ | 聯絡表單送出後的提示文字不同 |
+| `demo` | ✓ | ✗ | 聯絡表單送出後的提示文字不同；登入頁顯示「帳號只存在這台裝置」 |
+| `accounts` | ✓ | ✗ | 有 `SL.api.auth` 時顯示右上角帳號按鈕與 `#login`、`#account`。mock 的帳號存在 localStorage（密碼以 SHA-256 雜湊），只供展示；flask 模式接 `/api/auth/*` |

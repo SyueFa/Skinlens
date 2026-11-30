@@ -6,10 +6,12 @@
   function label(r) { return ui.fmt.day(r.takenAt) + " " + ui.fmt.time(r.takenAt); }
   function vals(r) { return KEYS.map(function (k) { return r.scores[k]; }); }
 
-  function status(msg, retry) {
+  function status(msg, retry, login) {
     var el = $("recStatus");
     el.hidden = !msg;
-    ui.fill(el, msg ? [msg, retry ? ui.mk("button", { class: "txt-btn", type: "button", id: "recRetry", text: "再試一次" }) : null] : []);
+    var act = login ? ui.mk("a", { class: "txt-btn", href: "#login", text: "登入" })
+      : retry ? ui.mk("button", { class: "txt-btn", type: "button", id: "recRetry", text: "再試一次" }) : null;
+    ui.fill(el, msg ? [msg, act] : []);
   }
 
   function defaultPick() {
@@ -26,7 +28,8 @@
     loading = SL.api.listRecords().then(SL.contract.records).then(function (r) {
       S.records = r; defaultPick(); status("");
     }, function (err) {
-      status(err.message || "紀錄載入失敗。", true);
+      if (err.status === 401) status("登入後才能查看自己的紀錄。", false, true);
+      else status(err.message || "紀錄載入失敗。", true);
       throw err;
     }).then(function (v) { loading = null; return v; }, function (e) { loading = null; throw e; });
     return loading;
@@ -127,6 +130,8 @@
     render();
     load().then(render, function () {});
   }
+
+  if (SL.api.capabilities.autoSave) $("recEmpty").querySelector("p").textContent = "登入後完成一次分析，結果會自動存到這裡，就能追蹤變化。";
 
   $("recStatus").addEventListener("click", function (e) { if (e.target.id === "recRetry") load(true).then(render, function () {}); });
   $("editBtn").addEventListener("click", function () { setEditing(!editing); render(); });

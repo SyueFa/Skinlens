@@ -4,6 +4,8 @@ const ROOT = path.join(__dirname, "..", "src");
 const PORT = +process.env.PORT || 8080;
 const USE_API = process.env.API !== "0";
 const FAIL = process.env.FAIL || "";
+const PROXY = process.env.PROXY ? new URL(process.env.PROXY) : null;
+const PROXIED = /^\/(api\/|login|register|logout|account|static\/)/;
 const KEYS = ["spots", "wrinkles", "texture", "pores", "brownSpots", "redAreas"];
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json" };
 
@@ -60,15 +62,31 @@ async function api(req, res, url) {
   send(res, 404, { code: "not_found", message: "找不到這個 API" });
 }
 
+function proxy(req, res) {
+  const out = http.request({ host: PROXY.hostname, port: PROXY.port || 80, path: req.url, method: req.method,
+    headers: { ...req.headers, host: PROXY.host } }, up => {
+    const h = { ...up.headers };
+    if (h.location) h.location = h.location.replace(PROXY.origin, "");
+    res.writeHead(up.statusCode, h);
+    up.pipe(res);
+  });
+  out.on("error", e => send(res, 502, { error: "連不上 Flask：" + e.message }));
+  req.pipe(out);
+}
+
 http.createServer((req, res) => {
   const url = new URL(req.url, "http://localhost");
+  if (PROXY && PROXIED.test(url.pathname)) return proxy(req, res);
   if (url.pathname.startsWith("/api/")) return api(req, res, url).catch(e => send(res, 500, { code: "server_error", message: e.message }));
   let file = path.join(ROOT, decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname));
   if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404); return res.end("Not found"); }
-    if (USE_API && file.endsWith(path.join("js", "config.js"))) data = Buffer.from(data.toString().replace('apiBase: ""', 'apiBase: "/api"'));
+    if (file.endsWith(path.join("js", "config.js"))) {
+      if (PROXY) data = Buffer.from(data.toString().replace('apiBase: ""', 'apiBase: "/api"'));
+      else if (USE_API) data = Buffer.from(data.toString().replace('apiBase: ""', 'apiBase: "/api"').replace('apiStyle: "flask"', 'apiStyle: "spec"'));
+    }
     res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream" });
     res.end(data);
   });
-}).listen(PORT, () => console.log("SkinLens dev server: http://localhost:" + PORT + (USE_API ? "  (API: /api)" : "  (mock in browser)")));
+}).listen(PORT, () => console.log("SkinLens dev server: http://localhost:" + PORT + (PROXY ? "  (Flask: " + PROXY.origin + ")" : USE_API ? "  (API: /api)" : "  (mock in browser)")));

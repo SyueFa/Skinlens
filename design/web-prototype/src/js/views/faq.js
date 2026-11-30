@@ -26,5 +26,10 @@
       .then(function () { sending = false; btn.removeAttribute("aria-disabled"); btn.textContent = "送出"; });
   });
 
+  if (SL.api.capabilities.contact === false) {
+    $("form").hidden = true;
+    $("contactLead").textContent = "目前請直接寫信給我們：";
+  }
+
   SL.views.faq = {};
 })();

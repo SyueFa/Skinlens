@@ -22,7 +22,7 @@ SL.apiHttp = function (base) {
   }
 
   return {
-    capabilities: { demo: false, resetDemo: false, sample: false },
+    capabilities: { demo: false, resetDemo: false, sample: false, accounts: false },
 
     analyze: function (input) {
       if (!input.file) return Promise.reject(ApiError(400, "需要一張照片才能分析"));
