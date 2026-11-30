@@ -25,3 +25,7 @@ skinlens/static/vendor/mediapipe/
 
 # 資料集 (很大、授權禁止再散布)
 datasets/*
+
+# 設計原型建置輸出
+design/web-prototype/dist/
+!design/web-prototype/src/js/data/

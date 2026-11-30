@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SkinLens</title>
+<link rel="icon" href="icons/favicon.ico" sizes="any">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="icons/site.webmanifest">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<button class="skip" id="skip">跳到主要內容</button>
+<canvas id="field" aria-hidden="true"></canvas>
+<div class="scrim" aria-hidden="true"></div>
+
+<header class="head">
+  <div class="bar glass">
+    <a class="logo" href="#home"><svg class="mark" viewBox="0 0 1024 1024" aria-hidden="true"><defs><linearGradient id="mkG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="mkA"/><stop offset="1" class="mkB"/></linearGradient></defs><rect width="1024" height="1024" rx="230" fill="url(#mkG)"/><circle class="mkS" cx="620" cy="620" r="268"/><circle class="mkL" cx="404" cy="404" r="268"/><path class="mkC" d="M356.28 667.72 A268 268 0 0 0 667.72 356.28 A268 268 0 0 0 356.28 667.72Z"/></svg>SkinLens</a>
+    <nav class="links" aria-label="主要導覽">
+      <a href="#home" data-nav="home">膚況分析</a><a href="#history" data-nav="history">我的紀錄</a><a href="#knowledge" data-nav="knowledge">指標百科</a><a href="#faq" data-nav="faq">常見問題</a><a href="#contact" data-nav="contact">聯絡我們</a>
+    </nav>
+  </div>
+  <div class="spacer"></div>
+  <div class="menu-wrap">
+    <button class="circle glass press" id="menuBtn" aria-label="更多" aria-expanded="false" aria-controls="menu"><span class="more" aria-hidden="true"><i></i><i></i><i></i></span></button>
+    <div class="menu glass strong" id="menu" role="group" aria-label="更多">
+      <a href="#contact" data-nav="contact" class="m-contact">聯絡我們</a>
+      <div class="m-sec"><span class="m-label" id="themeLabel">外觀</span><div class="seg" id="themeSeg" role="group" aria-labelledby="themeLabel"><span class="thumb" aria-hidden="true"></span><button type="button" aria-pressed="true" data-k="auto">系統</button><button type="button" aria-pressed="false" data-k="light">淺色</button><button type="button" aria-pressed="false" data-k="dark">深色</button></div></div>
+      <button class="m-item" id="resetBtn" type="button">重設範例資料</button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="view" id="v-home" aria-label="首頁">
+    <div class="mq" id="mq" aria-hidden="true"><i class="fill"></i><i class="edge"></i></div>
+    <div class="copy">
+      <div class="card mat">
+        <span class="eyebrow">AI 臉部膚況分析</span>
+        <h1>一張自拍，<wbr>看懂你的膚況</h1>
+        <p>對照皮膚科 VISIA 的 8 項指標，標出斑點、毛孔與紅色區的位置，下次拍照再比較變化。</p>
+        <div class="actions">
+          <a class="btn prominent glass press" href="#capture">開始分析</a>
+          <a class="btn glass press" href="#knowledge">了解 8 項指標</a>
+        </div>
+      </div>
+      <button class="pause circle glass press" id="pause" aria-label="暫停背景動畫" aria-pressed="false"><span class="g" aria-hidden="true"><i></i><i></i></span></button>
+    </div>
+  </section>
+
+  <section class="view" id="v-capture" aria-label="拍照">
+    <div class="page">
+      <div class="cap">
+        <div class="cap-msg">
+          <span class="sub" id="capStep">步驟 1 / 4</span>
+          <div class="dots" id="capDots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <h1 class="ttl" id="capTitle">看著鏡頭</h1>
+          <div class="count" id="capCount" aria-hidden="true"></div>
+          <p class="vh" id="capLive" aria-live="polite"></p>
+          <p class="sub" id="capSub">把臉放進圓框，手機和眼睛同高</p>
+          <span class="voice"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span id="capVoice">開始後會有語音和震動提示</span></span>
+          <p class="sub" style="font-size: 0.7647rem;line-height: 1.0588rem">照片只用在這次分析，分析完成後不保存原圖。</p>
+          <div class="cap-actions">
+            <a class="btn glass press" href="#home">取消</a>
+            <button class="btn plain press" id="upBtn" type="button">改用相簿上傳</button>
+            <input type="file" id="upFile" accept="image/*" hidden>
+          </div>
+        </div>
+        <div class="cam">
+          <video id="capVideo" playsinline muted hidden></video>
+          <div class="face" id="capFace" role="img" aria-label="相機預覽：臉部在圓形引導框內"><i class="e"></i><i class="e"></i></div>
+          <div class="ring" id="capRing" aria-hidden="true"></div>
+          <div class="chip glass" id="capChip">✓ 位置與角度 OK</div>
+          <button class="btn prominent glass press shutter" id="capStart" type="button">開始拍攝</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-analyzing" aria-label="分析中">
+    <div class="page">
+      <div class="box an">
+        <div id="anBody">
+          <div class="scan" aria-hidden="true"></div>
+          <h1 class="ttl" style="font-size: 1.6471rem;line-height: 2rem">正在分析你的照片</h1>
+          <p class="sub">大約 6 秒，請不要關閉頁面</p>
+          <div class="prog"><i id="anBar"></i></div>
+          <div id="anTasks"></div>
+          <p class="vh" id="anLive" aria-live="polite"></p>
+          <a class="btn glass press" href="#home" style="margin-top:12px">取消分析</a>
+        </div>
+        <div id="anErr" hidden>
+          <h1 class="ttl" style="font-size: 1.6471rem;line-height: 2rem">分析沒有完成</h1>
+          <p class="sub" id="anErrMsg" style="margin:8px 0 16px"></p>
+          <div class="actions"><button class="btn prominent glass press" id="anRetry" type="button">再試一次</button><a class="btn glass press" href="#capture">重新拍攝</a></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-report" aria-label="分析報告">
+    <div class="page">
+      <div class="ph"><span class="sub" id="repMeta">分析報告 · 2026/11/29 21:30 · 前鏡頭（範例資料）</span><h1 class="ttl">你的膚況總覽</h1></div>
+      <div class="grid2">
+        <div class="stack stagger">
+          <div class="box score">
+            <svg class="gauge" viewBox="0 0 116 116" role="img" aria-label="整體分數 64，滿分 100">
+              <circle class="trk" cx="58" cy="58" r="49" fill="none" stroke-width="10"/>
+              <circle class="val" id="gaugeVal" cx="58" cy="58" r="49" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="307.9" stroke-dashoffset="307.9" transform="rotate(-90 58 58)"/>
+              <text id="gaugeNum" x="58" y="64" text-anchor="middle">64</text><text class="of" x="58" y="82" text-anchor="middle">/ 100</text>
+            </svg>
+            <div><span class="sub" style="font-size: 0.7647rem">整體分數（越高越好）</span><div class="verdict" id="repVerdict">中等，有 2 項要注意</div><p class="sub" id="repDetail">最需要注意：毛孔、紅色區<br>狀況好：棕色斑、紋理</p></div>
+          </div>
+          <div class="warn" id="repWarn"><b>光線不太均勻</b><p id="repWarnText">畫面左側比另一側亮約 1.4 級，斑點與紅色區的結果可能偏高。面向窗戶重拍會更準。</p><a href="#capture">重新拍攝 →</a></div>
+          <div class="box">
+            <h2>問題在哪裡</h2>
+            <div class="seg" role="group" aria-label="選擇指標" id="mapSeg"><span class="thumb" aria-hidden="true"></span><button aria-pressed="false" data-k="none">原圖</button><button aria-pressed="true" data-k="spot">斑點</button><button aria-pressed="false" data-k="red">紅色區</button><button aria-pressed="false" data-k="pore">毛孔</button></div>
+            <div class="map" id="map" role="img" aria-label="臉部示意圖"><div class="skin"></div></div>
+            <p class="sub" id="mapNote"></p>
+          </div>
+        </div>
+        <div class="stack stagger">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><h2 style="margin:0;font:600 1.1765rem/1.4706rem var(--font-display)">6 項指標</h2><span class="sub" style="font-size: 0.7647rem">分數越高 = 越明顯 · 點卡片看說明</span></div>
+          <div class="tiles" id="tiles"></div>
+          <div class="box">
+            <h2 style="font-size: 1rem;line-height: 1.2941rem">需要 UV 燈才能量測</h2>
+            <div class="row" style="padding-inline:0"><span class="grow">紫外線色斑<small>肉眼還看不到的日曬傷害</small></span><span class="sub">未量測</span></div>
+            <div class="row" style="padding-inline:0"><span class="grow">紫質<small>毛孔內痤瘡桿菌的代謝物</small></span><span class="sub">未量測</span></div>
+          </div>
+          <div class="stack" style="gap:12px">
+            <button class="btn prominent glass press block" id="saveBtn">儲存到我的紀錄</button>
+            <a class="btn glass press block" href="#capture">再分析一張</a>
+          </div>
+        </div>
+      </div>
+      <p class="foot">膚況參考，不是醫療診斷。若有快速變大、出血或發癢的斑點，請就醫。</p>
+    </div>
+  </section>
+
+  <section class="view" id="v-history" aria-label="我的紀錄">
+    <div class="page">
+      <div class="ph"><span class="eye">追蹤變化</span><h1 class="ttl">我的紀錄</h1></div>
+      <div class="grid2">
+        <div class="stack stagger">
+          <div class="box"><span class="sub" style="font-size: 0.7647rem" id="dLabel"></span><div class="verdict" id="dVerdict"></div><div class="delta" id="delta"></div></div>
+          <div class="box">
+            <h2 style="font-size: 1rem;line-height: 1.2941rem">整體分數趨勢</h2>
+            <p class="sub" id="chartSum" style="margin-bottom:8px"></p>
+            <svg class="chart" id="chart" viewBox="0 0 340 190" role="img" aria-label="整體分數：10/18 58、11/01 61、11/15 58、11/29 64"></svg>
+            <p class="sub" style="font-size: 0.7647rem;line-height: 1.0588rem;margin-top:6px">只把同一支手機、同樣光線拍的紀錄連起來，數字才比得起來。</p>
+          </div>
+        </div>
+        <div class="stagger">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px"><h2 style="margin:0;font:600 1.1765rem/1.4706rem var(--font-display)" id="recCount">全部紀錄（4）</h2><span class="rec-tools"><span class="sub" style="font-size: 0.7647rem" id="recHint">勾 2 筆來比較</span><button class="txt-btn" id="editBtn" type="button" aria-pressed="false">編輯</button></span></div>
+          <p class="sub" id="recStatus" role="status" hidden></p>
+          <div class="row-list" id="recs"></div>
+          <div class="box empty" id="recEmpty" hidden><h2>還沒有紀錄</h2><p class="sub">完成一次分析後，在報告頁按「儲存到我的紀錄」，就能在這裡追蹤變化。</p><a class="btn prominent glass press" href="#capture">開始分析</a></div>
+          <div class="cmp"><button class="btn prominent glass press" id="cmpBtn" aria-disabled="false"><span id="cmpText"></span><span>比較 →</span></button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-knowledge" aria-label="指標百科">
+    <div class="page">
+      <div class="ph"><span class="eye">指標百科</span><h1 class="ttl">手機能量到多準？</h1><p class="sub" style="max-width:40em;margin-top:6px">SkinLens 參考皮膚科 VISIA 的 8 項指標。VISIA 用固定燈光、偏振片和 UV 燈；手機都沒有，所以每一項的準確度不同。</p></div>
+      <div class="grid2">
+        <div class="stack stagger">
+          <div class="box acc">
+            <div class="grp" style="border-color:var(--l0)"><b>和 VISIA 差不多</b><span class="names">斑點 · 皺紋</span><small>VISIA 也用一般白光；皺紋用 AI 描出每一條</small></div>
+            <div class="grp" style="border-color:var(--l2)"><b>做得到，但比較不準</b><span class="names">紋理 · 毛孔 · 棕色斑 · 紅色區</span><small>沒有偏振片會殘留油光；毛孔、紋理受照片解析度限制</small></div>
+            <div class="grp" style="border-color:var(--l4)"><b>手機做不到</b><span class="names">紫外線色斑 · 紫質</span><small>需要 UV 燈；可用 365nm 手電筒的配件模式</small></div>
+          </div>
+          <div class="row-list" id="kList" role="list"></div>
+        </div>
+        <div class="box kd" id="kDetail" tabindex="-1"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-faq" aria-label="常見問題">
+    <div class="page">
+      <div class="ph"><span class="eye">常見問題</span><h1 class="ttl">拍照、分數與隱私</h1></div>
+      <div class="grid2">
+        <div class="qa stagger" id="qa"></div>
+        <div class="box" id="contact">
+          <h2>聯絡我們</h2>
+          <p class="sub" style="margin-bottom:16px">也可以直接寫信到 <span class="mail">hello@skinlens.example</span></p>
+          <form class="form" id="form" novalidate>
+            <div class="fld"><label for="fName">稱呼</label><input id="fName" name="name" autocomplete="name" placeholder="你的稱呼"></div>
+            <div class="fld"><label for="fMail">Email</label><input aria-describedby="eMail" id="fMail" name="email" type="email" autocomplete="email" placeholder="name@example.com" required><span class="err" id="eMail" hidden>請填寫 Email，格式像 name@example.com</span></div>
+            <div class="fld"><label for="fTopic">主題</label><select id="fTopic" name="topic"><option>分析結果</option><option>拍照問題</option><option>帳號與隱私</option><option>其他</option></select></div>
+            <div class="fld"><label for="fMsg">內容</label><textarea aria-describedby="eMsg" id="fMsg" name="msg" required placeholder="想問的問題"></textarea><span class="err" id="eMsg" hidden>請寫下你想問的內容</span></div>
+            <button class="btn prominent glass press" type="submit">送出</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="tabbar glass" aria-label="分頁"><span class="tab-thumb" aria-hidden="true"></span><a href="#home" data-nav="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 10h.01M15 10h.01M9.5 15a3.5 3.5 0 0 0 5 0"/></svg><span>分析</span></a><a href="#history" data-nav="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M5 15l4-4 3 3 6-7"/></svg><span>紀錄</span></a><a href="#knowledge" data-nav="knowledge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h11a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2zM6 18a2 2 0 0 1 2-2h11"/></svg><span>百科</span></a><a href="#faq" data-nav="faq"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4M12 17h.01"/></svg><span>問題</span></a></nav>
+<div class="sheet-wrap" id="sheet" hidden>
+  <div class="sheet-bg" data-close></div>
+  <section class="sheet glass strong" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="top"><h2 id="sheetTitle">比較兩次紀錄</h2><button class="x glass press" data-close aria-label="關閉">✕</button></div>
+    <div id="sheetBody"></div>
+  </section>
+</div>
+<div class="alert-wrap" id="alert" hidden>
+  <div class="alert-bg"></div>
+  <section class="alert glass strong" role="alertdialog" aria-modal="true" aria-labelledby="alertTitle" aria-describedby="alertMsg">
+    <h2 id="alertTitle"></h2>
+    <p id="alertMsg"></p>
+    <div class="alert-btns"><button class="press" id="alertCancel" type="button">取消</button><button class="press destructive" id="alertOk" type="button">刪除</button></div>
+  </section>
+</div>
+<div class="toast glass strong" id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/config.js"></script>
+<script src="js/data/content.js"></script>
+<script src="js/api/contract.js"></script>
+<script src="js/api/mock.js"></script>
+<script src="js/api/http.js"></script>
+<script src="js/api/index.js"></script>
+<script src="js/ui/dom.js"></script>
+<script src="js/ui/visuals.js"></script>
+<script src="js/ui/dialogs.js"></script>
+<script src="js/views/capture.js"></script>
+<script src="js/views/analyzing.js"></script>
+<script src="js/views/report.js"></script>
+<script src="js/views/history.js"></script>
+<script src="js/views/knowledge.js"></script>
+<script src="js/views/faq.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
