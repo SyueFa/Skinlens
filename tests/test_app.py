@@ -79,12 +79,18 @@ def run():
     for _ in range(2):
         r = c.post("/api/analyze", data={"file": (open(FACE, "rb"), "face.jpg")})
         d = r.get_json()
-        check(r.status_code == 200 and d["saved_to_history"] and d["analysis_id"], "登入分析 → 存入紀錄")
-        ids.append(d["analysis_id"])
+        check(r.status_code == 200 and not d["saved_to_history"] and d["can_save"] and d["save_token"],
+              "登入分析 → 先不存，給儲存用的簽章")
+        s = c.post("/api/history", data={"token": d["save_token"], "file": (open(FACE, "rb"), "face.jpg")})
+        check(s.status_code == 201, "按「存到我的紀錄」→ 存入")
+        ids.append(s.get_json()["id"])
     h = c.get("/api/history").get_json()
     check(len(h) == 2 and "wrinkles" in h[0]["scores"], f"紀錄列表 2 筆 ({len(h)})")
     check(h[0]["absolute"]["spots"]["unit"] == "%" and h[0]["absolute"]["pores"]["unit"] == "個/cm²",
           "紀錄列表有量測值 (VISIA 絕對分數)")
+    from skinlens.analysis import wrinkle_seg
+    if wrinkle_seg.available():   # 皺紋長度沒有 raw 可以補：要真的在存檔時寫進紀錄才會有
+        check((h[0]["absolute"]["wrinkles"] or {}).get("unit") == "mm", "存檔時有寫入量測值 (皺紋長度 mm)")
     det = c.get(f"/api/history/{ids[0]}").get_json()
     check(det["has_image"] and "overlay" not in det["indicators"][0], "紀錄詳情 (不含 base64 圖)")
     check(c.get(f"/api/history/{ids[0]}/image").status_code == 200, "紀錄照片可讀")

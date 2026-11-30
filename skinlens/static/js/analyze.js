@@ -93,7 +93,7 @@ $(function () {
     $.ajax({url: "/api/analyze", method: "POST", data: fd, processData: false, contentType: false, dataType: "json"})
       .done(data => {
         $("#result-wrap").prop("hidden", false);
-        SL.renderReport($("#result"), data);
+        SL.renderReport($("#result"), data, {photo: fileObj});   // 按「存到我的紀錄」時要連同這張照片送回
         document.getElementById("result-wrap").scrollIntoView({behavior: "smooth"});
       })
       .fail(xhr => showErr(xhr.responseJSON?.error || "分析失敗，請換一張照片再試"))

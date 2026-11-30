@@ -29,7 +29,7 @@
 
   function render(a) {
     var sc = KEYS.map(function (k) { return a.indicators[k].score; });
-    var order = sc.map(function (x, i) { return i; }).sort(function (x, y) { return sc[y] - sc[x]; });
+    var order = sc.map(function (x, i) { return i; }).sort(function (x, y) { return sc[x] - sc[y]; });   // 分數越低越需要注意
     var warnN = KEYS.filter(function (k) { return a.indicators[k].level >= 3; }).length;
     var tag = a.id === "sample" ? "範例資料" : a.demo ? "示範分數" : "";
     $("repMeta").textContent = "分析報告 · " + ui.fmt.full(a.takenAt) + " · " + (a.source === "photo" ? "相簿照片" : "前鏡頭") + (tag ? "（" + tag + "）" : "");
@@ -51,7 +51,8 @@
     }));
     if (SL.api.capabilities.autoSave && a.saved) S.savedId = a.id;
     var saved = S.savedId === a.id;
-    $("saveBtn").textContent = saved ? "已存到我的紀錄 · 查看" : SL.api.capabilities.autoSave ? S.user ? "這次分析沒有存檔，重新分析一次" : "登入後分析，結果會自動存檔" : "儲存到我的紀錄";
+    $("saveBtn").textContent = saved ? "已存到我的紀錄 · 查看" : SL.api.capabilities.autoSave ? S.user ? "這次分析沒有存檔，重新分析一次" : "登入後分析，結果會自動存檔"
+      : needLogin() ? "登入後再分析，就能存到我的紀錄" : "儲存到我的紀錄";
     $("saveBtn").hidden = a.id === "sample";
     drawMap(curMap);
   }
@@ -83,10 +84,14 @@
 
   $("tiles").addEventListener("click", function (e) { var t = e.target.closest(".tile"); if (!t) return; S.pendingK = +t.dataset.k; location.hash = "#knowledge"; });
 
+  // 接後端時要登入才能存 (存到伺服器)；模擬模式存在這台瀏覽器，不用登入
+  function needLogin() { return !SL.api.capabilities.demo && !!SL.api.auth && !S.user; }
+
   $("saveBtn").addEventListener("click", function () {
     var a = S.analysis, btn = this;
     if (!a || saving) return;
     if (S.savedId === a.id) { location.hash = "#history"; return; }
+    if (!SL.api.capabilities.autoSave && needLogin()) { S.after = "#capture"; location.hash = "#login"; return; }
     if (SL.api.capabilities.autoSave) {
       SL.account.refresh().catch(function () { return null; }).then(function (u) {
         if (u) { location.hash = "#capture"; return; }

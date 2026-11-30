@@ -48,10 +48,10 @@
   {% endif %}
   <div class="sl-card p-4 border-danger-subtle">
     <h2 class="h6 fw-bold text-danger">刪除我的資料</h2>
-    <p class="small text-body-secondary">會刪除你所有的分析紀錄和照片，無法復原。</p>
-    <div id="del-step1"><button class="btn btn-outline-danger btn-sm" id="del-ask">刪除全部分析紀錄</button></div>
+    <p class="small text-body-secondary">會刪除你所有的分析紀錄、紀錄裡的照片和頭像，無法復原。帳號本身會保留。</p>
+    <div id="del-step1"><button class="btn btn-outline-danger btn-sm" id="del-ask">刪除我的資料</button></div>
     <div id="del-step2" class="d-none">
-      <p class="small fw-bold">確定要刪除全部紀錄嗎？</p>
+      <p class="small fw-bold">確定要刪除全部紀錄、照片和頭像嗎？</p>
       <button class="btn btn-danger btn-sm" id="del-yes">確定刪除</button>
       <button class="btn btn-link btn-sm" id="del-no">取消</button>
     </div>
@@ -120,8 +120,8 @@ $(function () {
   });
   $("#del-ask").on("click", () => { $("#del-step1").addClass("d-none"); $("#del-step2").removeClass("d-none"); });
   $("#del-no").on("click", () => { $("#del-step2").addClass("d-none"); $("#del-step1").removeClass("d-none"); });
-  $("#del-yes").on("click", () => SL.api("DELETE", "/api/history")
-    .then(r => { SL.toast(`已刪除 ${r.deleted} 筆紀錄`); $("#del-no").trigger("click"); })
+  $("#del-yes").on("click", () => SL.api("DELETE", "/api/auth/data")
+    .then(r => { if (r.user) setAvatar(r.user); SL.toast(`已刪除 ${r.deleted} 筆紀錄和頭像`); $("#del-no").trigger("click"); })
     .catch(err => SL.toast(err.message, "danger")));
 });
 </script>

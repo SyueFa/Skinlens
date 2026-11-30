@@ -85,6 +85,8 @@ h1, h2, h3, .h1, .h2, .h3 { font-family: var(--sl-font-display); letter-spacing:
 
 /* 導覽列：浮動的 Liquid Glass 膠囊 */
 .sl-nav { position: sticky; top: 0; z-index: 1030; padding: .75rem 0; background: transparent; }
+/* 導覽列浮在上面 (約 80px)：捲動到某個區塊 (分析完捲到結果、點優先改善跳到說明) 時預留它的高度，內容才不會被蓋住 */
+html { scroll-padding-top: 96px; }
 .sl-nav > .container { background: var(--sl-glass); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);
   border: .5px solid var(--sl-glass-edge); border-radius: 26px; box-shadow: var(--sl-glass-rim), var(--sl-shadow); padding: .35rem .5rem .35rem 1rem; }
 .sl-brand { display: inline-flex; align-items: center; gap: .5rem; font-family: var(--sl-font-display); font-weight: 600; font-size: 1.2rem; color: var(--sl-ink) !important; min-height: 44px; }
