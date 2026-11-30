@@ -83,6 +83,8 @@ def run():
         ids.append(d["analysis_id"])
     h = c.get("/api/history").get_json()
     check(len(h) == 2 and "wrinkles" in h[0]["scores"], f"紀錄列表 2 筆 ({len(h)})")
+    check(h[0]["absolute"]["spots"]["unit"] == "%" and h[0]["absolute"]["pores"]["unit"] == "個/cm²",
+          "紀錄列表有量測值 (VISIA 絕對分數)")
     det = c.get(f"/api/history/{ids[0]}").get_json()
     check(det["has_image"] and "overlay" not in det["indicators"][0], "紀錄詳情 (不含 base64 圖)")
     check(c.get(f"/api/history/{ids[0]}/image").status_code == 200, "紀錄照片可讀")
@@ -169,6 +171,27 @@ def test_hayashi():
     assert A.hayashi_severity(10 * t3) == 100.0                                     # 上限
     sev = [A.hayashi_severity(n) for n in range(0, 3 * t3)]
     assert all(b >= a for a, b in zip(sev, sev[1:]))                                # 痘痘越多分數不會變低
+
+
+def test_visia_numbers():
+    """VISIA 三種數字：量測值帶單位、皺紋用長度 mm、分數依據；舊紀錄沒存 absolute 時用 raw 補 (皺紋不補)。"""
+    import numpy as np
+    from skinlens.analysis import indicators as I
+    from skinlens.services import analyzer as A
+    from skinlens.routes.api import _absolute
+    assert A.absolute("spots", {"raw": 1.234}) == {"name": "斑點面積", "value": 1.23, "unit": "%"}
+    assert A.absolute("wrinkles", {"raw": 0.01}) is None                          # 沒有 AI 長度就不顯示
+    assert A.absolute("wrinkles", {"raw": 0.01, "length_mm": 52.3})["unit"] == "mm"
+    red = {"acne_method": "ai", "severity_hayashi": 45, "severity_area": 30, "source": "heuristic"}
+    assert A.score_basis("red_areas", red) == "Hayashi 痤瘡分級"
+    assert A.score_basis("red_areas", {**red, "severity_hayashi": 10}) == "族群校準"
+    assert A.score_basis("wrinkles", {"method": "unet", "source": "ai_seg"}) == "人工標註校準"
+    assert _absolute("pores", {"raw": 12.5})["value"] == 12.5 and _absolute("wrinkles", {"raw": 0.01}) is None
+    m = np.zeros((100, 100), bool)
+    m[50, 10:60] = True                                                             # 50 px 的橫線
+    m[np.arange(10, 40), np.arange(10, 40)] = True                                  # 30 步斜線 ≈ 41 px
+    L = I._length_mm(m, {"ipd": 63.0})                                              # 每公釐 1 px
+    assert abs(L - (49 + 29 * np.sqrt(2))) < 3, L
 
 
 def test_lesion_match():

@@ -440,7 +440,20 @@ def _detect_wrinkles_unet(pp):
     raw = float(mask.sum()) / face_w ** 2
     n, _ = cv2.connectedComponents(mask.astype(np.uint8))
     return _pack("wrinkles", raw, n - 1, mask, reg, calib=WRINKLE_SEG_CALIB,
-                 by_region_fn=lambda m, rm, area: 1000 * m.sum() / area, extra={"method": "unet"})
+                 by_region_fn=lambda m, rm, area: 1000 * m.sum() / area,
+                 extra={"method": "unet", "length_mm": _length_mm(mask, pp)})
+
+
+def _length_mm(mask, pp):
+    """皺紋總長度 (mm)：線條骨架的像素數 (斜向一步算 √2) ÷ 每公釐像素數 (瞳距 ÷ 63 mm)。報告的絕對分數用。"""
+    from skimage.morphology import skeletonize
+    sk = skeletonize(mask > 0).astype(np.uint8)
+    if not sk.any():
+        return 0.0
+    h = (sk[:, 1:] & sk[:, :-1]).sum() + (sk[1:] & sk[:-1]).sum()
+    d = (sk[1:, 1:] & sk[:-1, :-1]).sum() + (sk[1:, :-1] & sk[:-1, 1:]).sum()
+    px = max(float(h + np.sqrt(2) * d), float(sk.sum()))   # 相鄰骨架點的連線長度；孤立點至少算 1 px
+    return round(px / (pp["ipd"] / MM_PER_IPD), 1)
 
 
 def _detect_wrinkles_frangi(pp):

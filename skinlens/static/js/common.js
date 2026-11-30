@@ -69,6 +69,27 @@ const SL = (() => {
       </div>`;
   }
 
+  // VISIA 的三種數字 (第 12 節)：百分位 (贏過 %)、病灶數、絕對分數 (有單位的量測值)
+  const num = v => (Math.abs(v) >= 100 ? Math.round(v) : +v.toFixed(Math.abs(v) >= 10 ? 1 : 2)).toLocaleString();
+  function countText(i) {
+    if (i.acne) return `痘痘 ${Math.max(i.acne.left, i.acne.right)} 顆/半臉`;
+    return i.count_name ? `${esc(i.count_name)}&nbsp;${i.count}` : "";
+  }
+  function tileNums(i) {
+    return [i.percentile != null ? `贏過 ${i.percentile}%` : "", countText(i),
+            i.absolute ? `${num(i.absolute.value)}&nbsp;${esc(i.absolute.unit)}` : ""].filter(Boolean).join(" · ");
+  }
+  function visiaTable(i, norm) {
+    const rows = [
+      ["百分位", i.percentile != null ? `贏過 ${i.percentile}% 的${norm ? esc(norm.label) : "人"}` : "—"],
+      ["病灶數", i.acne ? `左臉 ${i.acne.left} / 右臉 ${i.acne.right} 顆` : i.count_name ? `${esc(i.count_name)} ${i.count} 處` : "— (這項沒有病灶數)"],
+      ["量測值", i.absolute ? `${esc(i.absolute.name)} <strong class="tabular">${num(i.absolute.value)}</strong> ${esc(i.absolute.unit)}` : "—"],
+      ["0–100 分依據", esc(i.basis || "族群校準")],
+    ];
+    return `<table class="table table-sm small mb-2 sl-visia-nums"><tbody>${rows.map(([k, v]) =>
+      `<tr><th class="fw-normal text-body-secondary" style="width:7.5em">${k}</th><td>${v}</td></tr>`).join("")}</tbody></table>`;
+  }
+
   function renderReport($root, data, opts = {}) {
     const ringColor = LEVEL_COLORS[Math.min(4, Math.floor((100 - data.overall_score) / 20))];
     const q = data.quality || {};
@@ -122,14 +143,15 @@ const SL = (() => {
         <div class="col-lg-5">
           <div class="sl-card p-3 h-100">
             <h3 class="h6 fw-bold mb-1">各項指標</h3>
-            <p class="small text-body-secondary mb-2">分數越高越好 (100 = 沒有這個問題)，點一下看說明</p>
+            <p class="small text-body-secondary mb-2">分數越高越好 (100 = 沒有這個問題)，點一下看說明。
+              分數下面是 VISIA 的三種數字：贏過多少人 · 病灶數 · 量測值 (追蹤變化請看量測值，重拍時最穩定)</p>
             ${data.norm ? `<p class="small text-body-secondary mb-2"><i class="bi bi-people"></i> 「贏過」是和<strong>${esc(data.norm.label)}</strong>比
               (參考族群 ${data.norm.n.toLocaleString()} 人，FFHQ 臉部照片)${data.norm.group === "all" ? "；填寫年齡與性別可以和同齡同性別的人比" : ""}</p>` : ""}
             <div class="sl-ind-grid">${inds.map(i => `
               <button class="sl-ind-tile" data-key="${i.key}">
                 <div class="d-flex justify-content-between align-items-start"><span class="fw-bold">${esc(i.name)}${expBadge(i)}</span>${levelBadge(i)}</div>
                 <div class="num tabular">${Math.round(i.score)}</div>
-                ${i.percentile != null ? `<div class="small text-body-secondary">贏過 ${i.percentile}%</div>` : ""}
+                <div class="small text-body-secondary sl-ind-nums">${tileNums(i)}</div>
                 <div class="sl-bar"><div style="width:${i.score}%;background:${LEVEL_COLORS[i.level]}"></div></div>
               </button>`).join("")}</div>
           </div>
@@ -151,14 +173,14 @@ const SL = (() => {
             <div id="c-${i.key}" class="accordion-collapse collapse ${idx < 2 ? "show" : ""}">
               <div class="accordion-body sl-advice">
                 <div class="small text-body-secondary mb-2">
-                  ${i.percentile != null && data.norm ? `贏過 ${i.percentile}% 的${esc(data.norm.label)} · ` : ""}
-                  ${i.acne ? `AI 痘痘：左臉 ${i.acne.left} / 右臉 ${i.acne.right} 顆 → <strong>Hayashi ${esc(i.acne.grade_name)}</strong> · `
-                    : i.count ? `偵測到 ${i.count} 處${i.count_split ? ` (${Object.entries(i.count_split).map(([k, v]) => `${k} ${v}`).join("、")})` : ""} · ` : ""}
+                  ${i.acne ? `AI 痘痘 → <strong>Hayashi ${esc(i.acne.grade_name)}</strong> · `
+                    : i.count_split ? `${Object.entries(i.count_split).map(([k, v]) => `${k} ${v}`).join("、")} · ` : ""}
                   ${i.worst_regions?.length ? `較明顯的位置：${i.worst_regions.map(r => REGIONS[r] || r).join("、")} · ` : ""}
                   ${i.source === "ai_seg" ? `<span class="sl-source-model"><i class="bi bi-stars"></i> AI 皺紋分割 (U-Net)：圖上標示的線由 AI 畫出</span>`
                     : i.source === "model" ? `<span class="sl-source-model"><i class="bi bi-patch-check"></i> 已用 AI 模型校正</span>`
                     : i.experimental ? `<span class="text-secondary"><i class="bi bi-exclamation-diamond"></i> 實驗性：尚未經人工標註校正，僅供參考</span>` : "演算法估計值"}
                 </div>
+                ${visiaTable(i, data.norm)}
                 <p class="mb-1">${esc(i.what)}</p>
                 <h6>可能原因</h6><ul>${i.causes.map(c => `<li>${esc(c)}</li>`).join("")}</ul>
                 <h6>建議怎麼做 (${esc(i.level_name)})</h6><ul>${i.advice.map(c => `<li>${esc(c)}</li>`).join("")}</ul>
