@@ -225,3 +225,36 @@ const SL = (() => {
 
   return {api, toast, esc, fmtDate, renderReport, LEVEL_COLORS, REGIONS, LIGHTING};
 })();
+
+(() => {
+  const ul = document.querySelector(".sl-nav .navbar-nav.me-auto"), mq = matchMedia("(min-width: 992px)");
+  if (!ul) return;
+  const key = "sl-nav-thumb", thumb = document.createElement("span");
+  thumb.className = "sl-thumb"; thumb.setAttribute("aria-hidden", "true");
+  ul.prepend(thumb);
+  const at = (x, w) => { thumb.style.transform = `translateX(${x}px)`; thumb.style.width = `${w}px`; };
+  const place = instant => {
+    const a = ul.querySelector(".nav-link.active");
+    ul.classList.toggle("has-thumb", !!a && mq.matches);
+    thumb.style.opacity = a ? 1 : 0;
+    if (!a || !mq.matches) return;
+    if (instant) thumb.style.transition = "none";
+    at(a.parentElement.offsetLeft, a.offsetWidth);
+    if (instant) { void thumb.offsetWidth; thumb.style.transition = ""; }
+  };
+  let prev = null;
+  try { prev = JSON.parse(sessionStorage.getItem(key)); sessionStorage.removeItem(key); } catch {}
+  if (prev && mq.matches && ul.querySelector(".nav-link.active")) {
+    thumb.style.transition = "none"; at(prev[0], prev[1]); ul.classList.add("has-thumb");
+    void thumb.offsetWidth; thumb.style.transition = "";
+    requestAnimationFrame(() => place(false));
+  } else place(true);
+  ul.addEventListener("click", e => {
+    const a = e.target.closest(".nav-link"), cur = ul.querySelector(".nav-link.active");
+    if (!a || !cur || a === cur || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    try { sessionStorage.setItem(key, JSON.stringify([cur.parentElement.offsetLeft, cur.offsetWidth])); } catch {}
+    at(a.parentElement.offsetLeft, a.offsetWidth);
+  });
+  addEventListener("resize", () => place(true));
+  addEventListener("pageshow", e => { if (e.persisted) place(true); });
+})();
