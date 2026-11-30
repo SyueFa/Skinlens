@@ -26,6 +26,34 @@ HAYASHI_NAMES = ["無", "輕度", "中度", "重度", "極重度"]   # Hayashi �
 SAVE_TOKEN_MAX_AGE = 3600          # 分析後 1 小時內可以儲存
 _signer = URLSafeTimedSerializer(SECRET_KEY, salt="skinlens-save-analysis")
 EXPERIMENTAL = {"uv_spots", "porphyrins"}     # 需要 365nm UV 燈，尚未校準也沒有人工標註
+# VISIA 的「絕對分數」：有單位、看得懂的量測值 (指標: (名稱, 單位, results 裡的欄位))。
+# VISIA 驗證研究 (PMC9175133)：重拍時絕對分數差約 3%、百分位約 9% → 追蹤變化用絕對分數
+ABSOLUTE = {"spots": ("斑點面積", "%", "raw"), "wrinkles": ("皺紋總長度", "mm", "length_mm"),
+            "texture": ("粗糙度", "%", "raw"), "pores": ("毛孔密度", "個/cm²", "raw"),
+            "brown_spots": ("色斑面積", "%", "raw"), "red_areas": ("紅色區面積", "%", "raw"),
+            "uv_spots": ("UV 色斑面積", "%", "raw"), "porphyrins": ("紫質密度", "個/萬像素", "raw")}
+# VISIA 的「病灶數」(Feature Count)：紋理沒有病灶數
+COUNT_NAME = {"spots": "斑點", "wrinkles": "皺紋", "pores": "毛孔", "brown_spots": "色斑", "red_areas": "發炎紅點",
+              "uv_spots": "UV 色斑", "porphyrins": "紫質"}
+
+
+def absolute(k, r):
+    """{名稱, 數值, 單位} 或 None (例如皺紋沒有 AI 模型時沒有長度)。"""
+    name, unit, field = ABSOLUTE.get(k, (None, None, None))
+    if not name or r.get(field) is None:
+        return None
+    return {"name": name, "value": round(float(r[field]), 2), "unit": unit}
+
+
+def score_basis(k, r):
+    """0–100 分的依據 (第 14.4b 節)：套用醫學標準的寫標準名稱，其他是族群校準。"""
+    if k == "red_areas" and r.get("acne_method") == "ai" and r.get("severity_hayashi", -1) >= r.get("severity_area", 0):
+        return "Hayashi 痤瘡分級"
+    if r.get("source") == "model":
+        return "校正模型"
+    if k == "wrinkles" and r.get("method") == "unet":
+        return "人工標註校準"
+    return "族群校準"
 # 側臉補充分析：魚尾紋 (皺紋) 與外側臉頰；臉要轉超過這個程度 (鼻尖離中線 |比例 − 0.5|) 才算側臉
 SIDE_INDICATORS = {"wrinkles": detect_wrinkles, "spots": detect_spots,
                    "brown_spots": detect_brown_spots, "red_areas": detect_red_areas}
@@ -316,6 +344,7 @@ def build_report(pp, results, age, lighting, gender=None):
                       "grade_name": HAYASHI_NAMES[r["hayashi_grade"]], "severity_hayashi": r["severity_hayashi"],
                       "severity_area": r["severity_area"]} if r.get("acne_method") == "ai" else None),
             "source": r["source"], "percentile": pct.get(k), "experimental": k in EXPERIMENTAL,
+            "absolute": absolute(k, r), "count_name": COUNT_NAME.get(k), "basis": score_basis(k, r),
             "worst_regions": [w[0] for w in worst if w[1] > 0],
             "what": kb["what"], "causes": kb["causes"], "advice": kb["advice"][lv],
             "doctor": kb["doctor"] if lv >= 3 else "",
@@ -453,7 +482,8 @@ def analyze(data: bytes, lighting="standard", age=None, gender=None, skin_type=N
     doc = {"lighting": lighting, "age": age, "gender": gender, "skin_type": skin_type, "device": pp["quality"]["device"],
            "source": source, "light_uneven": pp["quality"].get("light_uneven", False),
            "overall_score": report["overall_score"], "summary": report["summary"],
-           "results": {k: {"severity": r["severity"], "raw": r["raw"], "count": r["count"], "source": r["source"]}
+           "results": {k: {"severity": r["severity"], "raw": r["raw"], "count": r["count"], "source": r["source"],
+                           "absolute": absolute(k, r)}
                        for k, r in results.items()},
            "model_version": "model" if any(r["source"] in ("model", "ai_seg") for r in results.values()) else "heuristic",
            "report": strip_images(report)}

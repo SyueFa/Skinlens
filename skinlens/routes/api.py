@@ -92,7 +92,18 @@ def history():
         "overall_score": a["overall_score"], "summary": a["summary"], "device": a.get("device"),
         "source": a.get("source"), "uneven_light": bool(a.get("light_uneven")),
         "scores": {k: round(100 - v["severity"], 1) for k, v in a["results"].items()},
+        "absolute": {k: _absolute(k, v) for k, v in a["results"].items()},
     } for a in rows])
+
+
+def _absolute(k, v):
+    """歷史紀錄的量測值 (VISIA 絕對分數)。舊紀錄沒存 absolute 時，raw 本身就是同一個量的直接用 (皺紋的 raw 不是長度，不補)。"""
+    if v.get("absolute"):
+        return v["absolute"]
+    name, unit, field = analyzer.ABSOLUTE.get(k, (None, None, None))
+    if field == "raw" and v.get("raw") is not None:
+        return {"name": name, "value": round(float(v["raw"]), 2), "unit": unit}
+    return None
 
 
 @bp.get("/history/<aid>")
