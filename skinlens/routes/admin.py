@@ -5,8 +5,8 @@ import os
 from flask import Blueprint, request, jsonify, send_file, abort, Response, g
 from pymongo import ReturnDocument
 from ..auth import admin_required
-from ..db import users, subjects, images, annotations, analyses, model_versions, INDICATORS, oid, now
-from ..services import trainer
+from ..db import users, subjects, images, annotations, analyses, model_versions, lesion_labels, INDICATORS, oid, now
+from ..services import trainer, lesions
 
 bp = Blueprint("admin", __name__, url_prefix="/api/admin")
 
@@ -96,6 +96,76 @@ def save_annotations():
     return jsonify(ok=True, saved=saved)
 
 
+# ------------------------------------------------------------ 逐顆病灶標註 (services/lesions.py)
+def _lesion_indicator(v):
+    if v not in lesions.INDICATORS:
+        abort(400, description=f"只能標註 {', '.join(lesions.INDICATORS)}")
+    return v
+
+
+@bp.get("/lesions/<image_id>")
+def lesion_candidates(image_id):
+    """重跑偵測 → 臉部影像 + 候選點；有存過的標註一起回傳 (候選點以存檔為準，避免演算法改了對不上)。"""
+    im = _image(image_id)
+    ind = _lesion_indicator(request.args.get("indicator", "spots"))
+    if not os.path.exists(im["raw_path"]):
+        abort(404)
+    try:
+        pp, cands = lesions.detect(im, ind)
+    except ValueError as e:
+        return jsonify(error=str(e)), 422
+    size = list(pp["face"].shape[1::-1])
+    saved = lesion_labels.find_one({"image_id": im["_id"], "indicator": ind, "annotator": g.user["email"]})
+    if saved and saved.get("size") == size:
+        cands, added = saved["candidates"], saved.get("added", [])
+    else:
+        added = []
+    return jsonify(image=lesions.face_png_b64(pp), size=size, indicator=ind, candidates=cands, added=added,
+                   saved=bool(saved), updated_at=saved["updated_at"].isoformat() if saved else None)
+
+
+def _point(p, with_label=False):
+    out = {"x": round(float(p["x"]), 1), "y": round(float(p["y"]), 1), "r": round(max(0.5, float(p.get("r", 3))), 1)}
+    if with_label:
+        out["label"] = p.get("label") if p.get("label") in ("yes", "no") else None
+    return out
+
+
+@bp.post("/lesions")
+def save_lesions():
+    d = request.get_json(silent=True) or {}
+    im = _image(d.get("image_id"))
+    ind = _lesion_indicator(d.get("indicator"))
+    size = d.get("size")
+    if not (isinstance(size, list) and len(size) == 2):
+        return jsonify(error="缺少影像尺寸"), 400
+    try:
+        cands = [_point(c, True) for c in d.get("candidates", [])]
+        added = [_point(p) for p in d.get("added", [])]
+    except (TypeError, ValueError, KeyError):
+        return jsonify(error="標註格式錯誤"), 400
+    doc = {"size": [int(size[0]), int(size[1])], "candidates": cands, "added": added, "updated_at": now()}
+    lesion_labels.update_one({"image_id": im["_id"], "indicator": ind, "annotator": g.user["email"]},
+                             {"$set": doc, "$setOnInsert": {"created_at": now()}}, upsert=True)
+    return jsonify(ok=True, stats=lesions.labeling_stats(doc))
+
+
+@bp.get("/lesions")
+def lesion_summary():
+    """已標註的照片清單與標註當下的統計。"""
+    rows = list(lesion_labels.find({}, {"candidates": 1, "added": 1, "image_id": 1, "indicator": 1,
+                                        "annotator": 1, "updated_at": 1}).sort("updated_at", -1))
+    return jsonify([{"image_id": str(r["image_id"]), "indicator": r["indicator"], "annotator": r["annotator"],
+                     "updated_at": r["updated_at"].isoformat(), **lesions.labeling_stats(r)} for r in rows])
+
+
+@bp.get("/lesions/eval")
+def lesion_eval():
+    """用全部標註答案評估目前的演算法 (每張重跑偵測，張數多時要等一下)。"""
+    ind = request.args.get("indicator")
+    return jsonify(lesions.evaluate(_lesion_indicator(ind) if ind else None))
+
+
 @bp.delete("/images/<image_id>")
 def delete_image(image_id):
     """受測者要求刪除資料時使用 (個資法)。"""
@@ -104,6 +174,7 @@ def delete_image(image_id):
         if p and os.path.exists(p):
             os.remove(p)
     annotations.delete_many({"image_id": im["_id"]})
+    lesion_labels.delete_many({"image_id": im["_id"]})
     analyses.update_many({"image_id": im["_id"]}, {"$set": {"image_id": None}})
     images.delete_one({"_id": im["_id"]})
     return jsonify(ok=True)

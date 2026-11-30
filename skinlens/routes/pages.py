@@ -68,3 +68,10 @@ def account():
 @admin_required
 def admin():
     return render_template("admin.html", page="admin")
+
+
+@bp.get("/admin/lesions")
+@admin_required
+def admin_lesions():
+    """逐顆病灶標註：程式先標候選點，管理員點「是 / 不是」、補漏掉的 (services/lesions.py)。"""
+    return render_template("lesions.html", page="admin")

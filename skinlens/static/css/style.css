@@ -113,6 +113,12 @@ body { line-height: 1.7; }
 .sl-thumb-list { max-height: 520px; overflow-y: auto; }
 .sl-thumb-list .list-group-item.active { background: var(--sl-primary); border-color: var(--sl-primary); }
 
+/* 逐顆病灶標註 (/admin/lesions)：大圖可捲動，畫布疊在照片上接收點擊 */
+.sl-lesion-stage { overflow: auto; max-height: 76vh; min-height: 320px; background: #15191c; border-radius: .5rem; }
+.sl-lesion-wrap { position: relative; display: inline-block; line-height: 0; }
+.sl-lesion-wrap img { display: block; image-rendering: pixelated; max-width: none; }
+.sl-lesion-wrap canvas { position: absolute; inset: 0; cursor: crosshair; }
+
 /* 架構圖 (關於頁) */
 .sl-diagram { overflow-x: auto; }
 .sl-diagram svg { min-width: 860px; width: 100%; height: auto; display: block; }
