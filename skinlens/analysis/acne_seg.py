@@ -13,6 +13,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from . import torch_backend
+
 MODEL_DIR = Path(__file__).resolve().parent.parent.parent / "models"
 ONNX_FILE, CONF_FILE = MODEL_DIR / "acne_seg.onnx", MODEL_DIR / "acne_seg.json"
 MEAN = np.array([0.485, 0.456, 0.406], np.float32)
@@ -52,7 +54,10 @@ def detect(img_bgr: np.ndarray, px_per_mm: float):
     h, w = x.shape[:2]
     H, W = (h + 31) // 32 * 32, (w + 31) // 32 * 32
     x = np.pad(x, ((0, H - h), (0, W - w), (0, 0)), mode="reflect").transpose(2, 0, 1)[None]
-    logit = _session().run(None, {"image": np.ascontiguousarray(x)})[0][0, 0, :h, :w]
+    if c.get("torch_weights") and torch_backend.device():   # 離線大量計算：GPU (同一組權重)
+        logit = torch_backend.logits(c["torch_weights"], x)[0, 0, :h, :w]
+    else:
+        logit = _session().run(None, {"image": np.ascontiguousarray(x)})[0][0, 0, :h, :w]
     prob = 1.0 / (1.0 + np.exp(-logit))
     n, _, st, cen = cv2.connectedComponentsWithStats((prob > c["threshold"]).astype(np.uint8), connectivity=8)
     return [(float(cen[k][0] / f), float(cen[k][1] / f), float(np.sqrt(st[k, cv2.CC_STAT_AREA] / np.pi) / f))

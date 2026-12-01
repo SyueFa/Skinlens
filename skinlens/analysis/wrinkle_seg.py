@@ -10,6 +10,8 @@ import threading
 from pathlib import Path
 import numpy as np
 
+from . import torch_backend
+
 MODEL_DIR = Path(__file__).resolve().parent.parent.parent / "models"
 ONNX_FILE, CONF_FILE = MODEL_DIR / "wrinkle_seg.onnx", MODEL_DIR / "wrinkle_seg.json"
 MEAN = np.array([0.485, 0.456, 0.406], np.float32)
@@ -40,7 +42,11 @@ def probability(face_bgr: np.ndarray) -> np.ndarray:
     h, w = x.shape[:2]
     H, W = (h + 31) // 32 * 32, (w + 31) // 32 * 32
     x = np.pad(x, ((0, H - h), (0, W - w), (0, 0)), mode="reflect").transpose(2, 0, 1)[None]
-    logit = sess.run(None, {"image": np.ascontiguousarray(x)})[0][0, 0, :h, :w]
+    weights = json.loads(CONF_FILE.read_text(encoding="utf-8")).get("torch_weights")
+    if weights and torch_backend.device():          # 離線大量計算：GPU (同一組權重)
+        logit = torch_backend.logits(weights, x)[0, 0, :h, :w]
+    else:
+        logit = sess.run(None, {"image": np.ascontiguousarray(x)})[0][0, 0, :h, :w]
     return 1.0 / (1.0 + np.exp(-logit))
 
 
