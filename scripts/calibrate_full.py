@@ -74,7 +74,7 @@ def extract_all(workers, cache, limit=0):
 
 
 def fit_log(values):
-    """calibrate.py 的規則：eps = max(P10, 中位數 × 0.05, 0.001)，log(值 + eps) 的 P65 → 50、P95 → 85。"""
+    """族群校準的規則：eps = max(P10, 中位數 × 0.05, 0.001)，log(值 + eps) 的 P65 → 50、P95 → 85。"""
     v = np.asarray(values, float)
     eps = max(float(np.percentile(v, 10)), 0.05 * float(np.median(v)), 1e-3)
     lv = np.log(v + eps)

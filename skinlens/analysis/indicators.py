@@ -38,7 +38,7 @@ CALIB = {
     "porphyrins": (8.0, 3.0),    # 每萬像素紫質螢光點
 }
 
-# 用參考族群校準過的參數 (scripts/calibrate.py 產生) 覆蓋上面的經驗值
+# 用參考族群校準過的參數 (scripts/calibrate_full.py 產生) 覆蓋上面的經驗值
 _CALIB_FILE = Path(__file__).resolve().parent.parent.parent / "models" / "calib.json"
 if _CALIB_FILE.exists():
     CALIB.update({k: tuple(v) for k, v in json.loads(_CALIB_FILE.read_text(encoding="utf-8"))["calib"].items()})
