@@ -137,6 +137,24 @@
       .then(function () { lock(btn, false); });
   });
 
+  // 刪除我的所有資料 (後端：DELETE /api/auth/data)；不支援的後端就不顯示
+  $("accDataBox").hidden = !(auth && auth.deleteData);
+  $("dataDelBtn").addEventListener("click", function () {
+    var btn = this;
+    if (busy(btn) || !auth.deleteData) return;
+    SL.dialogs.ask("刪除我的所有資料？", "全部分析紀錄、紀錄的照片與頭像都會刪除，無法復原。帳號會保留。", "全部刪除", function () {
+      lock(btn, true, "刪除中…");
+      auth.deleteData().then(function (r) {
+        S.savedId = null; S.savedRecordId = null; S.pick = [];
+        SL.views.history.invalidate();
+        setUser(r.user);
+        fillAccount();
+        ui.toast(r.deleted ? "已刪除 " + r.deleted + " 筆紀錄與照片" : "已刪除你的資料");
+      }, function (x) { ui.toast(x.message || "沒有刪除成功，請再試一次"); })
+        .then(function () { lock(btn, false); });
+    });
+  });
+
   function expired() {
     if (!S.user) return;
     setUser(null);

@@ -1,23 +1,22 @@
-# 設計：新版介面原型與品牌素材
+# 設計：網站前端與品牌素材
 
-這個資料夾放的是 Skinlens 的新版介面設計，**和目前上線的 Flask 網站（`skinlens/`）是分開的**：這裡的檔案不會被 `app.py` 載入，合併進來不影響現有功能。
+這個資料夾放的是 Skinlens 的介面：`web-prototype/src` **就是網站的前端**，由 Flask (`skinlens/routes/pages.py`) 在首頁 `/` 直接提供 (沒有建置步驟)，
+透過 `/api/*` 使用後端。舊版的 Jinja2 / jQuery 頁面已經移除。
 
 | 資料夾 | 內容 |
 |---|---|
-| [`web-prototype/`](web-prototype/) | 可操作的網頁原型（手機與電腦通用），8 個頁面（含登入與帳號設定）、Liquid Glass 介面、深淺色、無障礙。沒有框架，`src/index.html` 直接用瀏覽器打開即可 |
+| [`web-prototype/`](web-prototype/) | 網站前端（手機與電腦通用）：拍照 / 上傳、報告、紀錄、指標百科、問題與聯絡、登入與帳號設定；Liquid Glass 介面、深淺色、無障礙 |
 | [`brand/`](brand/) | Logo、App 圖示（給 Icon Composer 的分層 SVG，預設／深色／單色）、網頁 favicon 與 PWA 圖示 |
 
-## 快速看原型
+## 執行
 
 ```bash
-open design/web-prototype/src/index.html          # 用瀏覽器內的模擬資料
-node design/web-prototype/tools/dev-server.js     # 走一遍 HTTP 流程 → http://localhost:8080
-
-# 接上本機的 Flask（先 uv run python app.py）
-PROXY=http://localhost:5000 node design/web-prototype/tools/dev-server.js
+uv run python app.py                              # 前端 + 後端 → http://localhost:5000
+open design/web-prototype/src/index.html          # 只看畫面：用瀏覽器內的模擬資料 (不需要後端)
 ```
 
-`PROXY` 模式會把 `/api/*`、`/login`、`/register`、`/static/*` 轉給 Flask，原型就和網站共用同一個登入狀態。
+Flask 提供 `js/config.js` 時會把 `apiBase` 改成 `/api` (原始檔保持空白 = 模擬資料)，所以同一份原始碼兩種方式都能用。
+`node design/web-prototype/tools/dev-server.js` (可加 `PROXY=http://localhost:5000`) 也還能用，給只改畫面時測試 HTTP 流程。
 
 細節見 [`web-prototype/README.md`](web-prototype/README.md)。
 
@@ -25,26 +24,27 @@ PROXY=http://localhost:5000 node design/web-prototype/tools/dev-server.js
 
 前後端已定案的規則 (分數方向、照片保存、拍照流程、API 欄位) 見 [`docs/規則.md`](../docs/規則.md)。
 
-原型透過 `web-prototype/src/js/api/flask.js` 直接使用現有的 `skinlens/routes/api.py`，後端不需要修改：
+前端透過 `web-prototype/src/js/api/flask.js` 使用 `skinlens/routes/api.py`、`skinlens/auth.py`：（測試：`tests/test_frontend.py` 照這裡的格式把每支 API 都走一遍）
 
-| 原型的動作 | 對應的 Flask API | 轉接時的處理 |
+| 前端的動作 | 對應的 Flask API | 轉接時的處理 |
 |---|---|---|
 | 分析 | `POST /api/analyze` | 相機拍攝：閉眼照 → `file`、正臉 → `frames`、左右轉 → `sides`、`device` (從瀏覽器推測)；相簿上傳：照片 → `file`。都帶 `source` (`camera` / `photo`)。光線用 `quality.light_uneven`、`light_brighter_side`、`light_lr_stops` |
 | 報告 | 同上的回應 | 指標分數用後端的 `score`（0–100，越高越好，前端不換算），`level` 直接沿用；`quality.warnings` 顯示為拍攝品質提醒；各指標的 `overlay` 顯示在「問題在哪裡」 |
-| 儲存 | `POST /api/history`（`token` = 分析回傳的 `save_token`、`file` = 當初那張照片） | 分析時後端不存任何東西；會員按「儲存到我的紀錄」才存（含原圖）。未登入：按鈕導向原型的登入頁 |
+| 儲存 | `POST /api/history`（`token` = 分析回傳的 `save_token`、`file` = 當初那張照片） | 分析時後端不存任何東西；會員按「儲存到我的紀錄」才存（含原圖）。未登入：按鈕導向登入頁 |
 | 我的紀錄 | `GET /api/history` | `scores` 是 0–100 分（越高越好），直接用；`device` (沒有時用 `source`)、`lighting`、`uneven_light` 組成說明文字。UV 光源的紀錄沒有 6 項指標，略過不顯示 |
 | 保養建議 | 同上的回應 | 每個指標的 `advice`、`personal`、`doctor`，以及 `priorities`（優先改善與原因）直接顯示；紀錄詳細只有分數，依分數對應的等級顯示和 `skinlens/analysis/knowledge.py` 相同的建議文字 |
 | 刪除 | `DELETE /api/history/<aid>` | 不變 |
-| 聯絡表單 | （沒有） | 隱藏表單，只顯示信箱（「問題與聯絡」合併成一頁） |
+| 聯絡表單 | `POST /api/contact` (JSON `{name, email, topic, message}`) | 存到 `contacts` 集合，回 `201 {ok, delivered: true}`；管理員用 `GET /api/admin/contacts` 讀 |
+| 刪除我的所有資料 | `DELETE /api/auth/data` | 帳號頁按鈕 (確認後)：刪除全部紀錄、照片與頭像，帳號保留，回 `{deleted, user}` |
 | 登入／註冊／登出 | `POST /api/auth/login`、`/register`、`/logout`，`GET /api/auth/me` | 回應的 `user` 經 `contract.user()` 驗證；右上角顯示頭像與名稱 |
 | 基本資料 | `PUT /api/auth/profile` | 傳 `age`／`gender`／`skin_type` |
 | 頭像、名稱、修改密碼 | `PUT /api/auth/profile` (`name`)、`PUT /api/auth/password`、`PUT`/`DELETE`/`GET /api/auth/avatar` | 後端回傳的 `user` 有 `avatar` 欄位（值可為 `null`）時才顯示這三項 (已實作，見下方) |
 
-任何請求回 401（例如在別的裝置改了密碼，舊的登入就會失效）時，原型會清掉登入狀態、提示「登入已過期」，在帳號頁時自動轉到登入頁，登入後回到原本的頁面。若 `apiBase` 設成另一個網域，後端回傳的相對網址（頭像、`overlay`）會自動補上該網域，但 session cookie 需要 `SameSite=None; Secure` 才能跨站送出。
+任何請求回 401（例如在別的裝置改了密碼，舊的登入就會失效）時，前端會清掉登入狀態、提示「登入已過期」，在帳號頁時自動轉到登入頁，登入後回到原本的頁面。若 `apiBase` 設成另一個網域，後端回傳的相對網址（頭像、`overlay`）會自動補上該網域，但 session cookie 需要 `SameSite=None; Secure` 才能跨站送出。
 
 ### 帳號 API (已實作：`skinlens/auth.py`，測試 `tests/test_account.py`)
 
-原型與 Flask 網站的帳號頁共用這組端點；`public_user()` 一律回傳 `avatar` 欄位，所以兩邊都會開放名稱、密碼、頭像設定。
+前端的帳號頁使用這組端點；`public_user()` 一律回傳 `avatar` 欄位，所以兩邊都會開放名稱、密碼、頭像設定。
 
 | 端點 | 請求 | 成功回應 | 錯誤 |
 |---|---|---|---|

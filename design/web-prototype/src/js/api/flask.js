@@ -6,7 +6,7 @@ SL.apiFlask = function (base) {
   var LIGHTING = { standard: "一般光線", uv: "UV 光源" };
   var SOURCE = { camera: "前鏡頭", photo: "相簿照片" };
 
-  // 網頁相機拍的照片沒有 EXIF，從瀏覽器資訊推測裝置 (同 skinlens/static/js/capture.js)，紀錄才能提醒「兩次用不同手機拍」
+  // 網頁相機拍的照片沒有 EXIF，從瀏覽器資訊推測裝置，紀錄才能提醒「兩次用不同手機拍」
   function deviceLabel() {
     var ua = navigator.userAgent, android = ua.match(/Android [\d.]+; ([^;)]+?)(?: Build|\))/);
     if (android && android[1] !== "K") return android[1].trim();
@@ -88,7 +88,7 @@ SL.apiFlask = function (base) {
 
   return Object.assign(api, {
     // autoSave: false → 報告頁顯示「儲存到我的紀錄」，按了才存 (會員才能存；存了會保留原圖)
-    capabilities: { demo: false, resetDemo: false, sample: false, contact: false, autoSave: false, accounts: true },
+    capabilities: { demo: false, resetDemo: false, sample: false, contact: true, autoSave: false, accounts: true },
 
     analyze: function (input) {
       if (!input.file) return Promise.reject(ApiError(400, "需要一張照片才能分析"));
@@ -137,7 +137,8 @@ SL.apiFlask = function (base) {
 
     deleteRecord: function (id) { return req("DELETE", "/history/" + encodeURIComponent(id)); },
 
-    sendContact: function () { return Promise.reject(ApiError(501, "線上表單尚未開放，請直接寫信給我們")); },
+    // 聯絡表單：後端存到資料庫 (管理員讀)，回傳 delivered: true
+    sendContact: function (d) { return req("POST", "/contact", { name: d.name, email: d.email, topic: d.topic, message: d.message }); },
 
     auth: {
       me: function () { return req("GET", "/auth/me").then(user); },
@@ -147,7 +148,9 @@ SL.apiFlask = function (base) {
       updateProfile: function (d) { return req("PUT", "/auth/profile", d).then(user); },
       changePassword: function (cur, next) { return req("PUT", "/auth/password", { current: cur, new: next }); },
       uploadAvatar: function (file) { var f = new FormData(); f.append("avatar", file); return req("PUT", "/auth/avatar", f).then(user); },
-      deleteAvatar: function () { return req("DELETE", "/auth/avatar").then(user); }
+      deleteAvatar: function () { return req("DELETE", "/auth/avatar").then(user); },
+      // 刪除我的所有資料：全部分析紀錄 (含照片) 與頭像，帳號保留
+      deleteData: function () { return req("DELETE", "/auth/data").then(function (j) { return { deleted: j.deleted, user: user(j) }; }); }
     }
   });
 };

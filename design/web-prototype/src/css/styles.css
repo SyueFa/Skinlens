@@ -455,6 +455,7 @@ button.row, label.row { cursor: pointer; }
 .av-row { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
 .av-actions { display: grid; gap: 4px; justify-items: start; }
 .txt-btn.danger { color: var(--l4-fg); }
+.btn.danger { color: var(--l4-fg); }
 .auth { max-width: 440px; margin: 0 auto; display: grid; gap: 16px; }
 .auth .seg { display: grid; width: 100%; }
 .err { color: var(--l4-fg); font-size: .8235rem; line-height: 1.1765rem; }

@@ -4,12 +4,12 @@
 
 參考醫美診所 VISIA 膚質檢測的做法，改用一般手機照片 + 影像處理 + 機器學習校正。照片有兩種來源：
 
-- **網頁拍照流程** (建議)：用瀏覽器開相機，語音引導對正、睜眼看鏡頭 (用眼白校色)、閉眼連拍 3 張正臉、轉頭拍左右側臉，模仿 VISIA 拍攝艙的固定流程 (見[網頁拍照流程](#網頁拍照流程))
+- **網頁拍照流程** (建議)：用瀏覽器開相機，語音和嗶聲引導：睜眼看鏡頭 (用眼白校色)、閉眼連拍 3 張正臉、轉頭拍左右側臉，模仿 VISIA 拍攝艙的固定流程 (見[網頁拍照流程](#網頁拍照流程))
 - **上傳照片**：任何一張正面臉部照片
 
 | 層 | 技術 |
 |---|---|
-| 前端 | HTML、CSS、JavaScript、jQuery 3.7、Bootstrap 5.3、Chart.js |
+| 前端 | HTML、CSS、JavaScript (沒有框架、沒有建置步驟，`design/web-prototype/src`，由 Flask 直接提供) |
 | 後端 | Python 3.12、Flask 3 (Blueprint、session 登入) |
 | 資料庫 | MongoDB (pymongo)，本機或 MongoDB Atlas |
 | 影像分析 | OpenCV、MediaPipe Face Landmarker (478 點)、scikit-image |
@@ -24,11 +24,12 @@
 ```bash
 uv sync                                   # 建立 .venv 並安裝套件 (Python 3.12)
 cp .env.example .env                      # 修改 SECRET_KEY、管理員帳密
-uv run python scripts/download_models.py  # 下載 MediaPipe 臉部模型 (3.7MB) 與網頁版偵測程式 (約 15MB，拍照引導用)
-uv run python app.py                      # → http://localhost:5000
+uv run python scripts/download_models.py  # 下載 MediaPipe 臉部模型 (3.7MB)
+uv run python app.py                      # → http://localhost:5000 (前端 + API 同一個網址)
 ```
 
-`.env` 的 `ADMIN_EMAIL` / `ADMIN_PASSWORD` 會在啟動時自動建立管理員帳號，登入後右上角會出現「後台」。
+`.env` 的 `ADMIN_EMAIL` / `ADMIN_PASSWORD` 會在啟動時自動建立管理員帳號 (後台只有 API：`/api/admin/*`，例如聯絡表單訊息 `GET /api/admin/contacts`)。
+更新校準檔 (`models/*.json`) 後要重新啟動。
 
 ### 用手機測試拍照流程
 
@@ -44,17 +45,22 @@ HTTPS=1 uv run python app.py                                    # → 手機開 
 手機和電腦要在同一個 Wi-Fi；第一次開會出現「不安全」警告，按「繼續前往」。這個模式會關掉除錯模式，
 勾選「同意」的照片存到 `informations/capture_<時間>/` (每張連拍、睜眼影格、側臉與分數)，不進資料庫，方便比較穩定度。
 
-## 頁面
+## 前端
 
-| 網址 | 說明 | 權限 |
+首頁 `/` 就是整個網站 (單頁應用，用 `#history` 這類網址切換畫面)，原始碼在 `design/web-prototype/src`，透過 `src/js/api/flask.js` 呼叫 `/api/*`。
+直接用瀏覽器打開 `src/index.html` 會改用瀏覽器內的模擬資料 (`api/mock.js`)，方便只改畫面時預覽。
+
+| 畫面 | 內容 | 用到的 API |
 |---|---|---|
-| `/` | 網頁拍照流程或上傳照片、分析報告 (問題位置標示、各指標說明與建議、側臉補充) | 所有人 |
-| `/history` | 我的紀錄：分數趨勢圖、任選兩筆前後比較、刪除 | 會員 |
-| `/knowledge` | 指標百科：每個指標代表什麼、依嚴重度的建議 | 所有人 |
-| `/about` | 專案介紹與系統架構 | 所有人 |
-| `/account` | 個人資料 (年齡/性別/膚質)、刪除全部資料 | 會員 |
-| `/admin` | 統計、照片標註 (0~4 級)、模型訓練、匯出 CSV | 管理員 |
-| `/admin/lesions` | 逐顆病灶標註 (斑點、棕色斑、毛孔)：程式先標候選點，點「是 / 不是」、補漏掉的；用全部答案評估目前演算法的找到率與正確率 | 管理員 |
+| 分析 `#home` / `#capture` | 網頁拍照流程 (語音、嗶聲、震動提示) 或上傳照片 | `POST /api/analyze` |
+| 報告 `#report` | 整體分數、6 項指標 (0–100，越高越好)、問題位置、保養建議、優先改善、拍攝品質提醒；會員按「儲存到我的紀錄」 | `POST /api/history` |
+| 我的紀錄 `#history` | 分數趨勢、任選兩筆比較、刪除 | `GET /api/history`、`DELETE /api/history/<id>` |
+| 指標百科 `#knowledge` | 每個指標代表什麼、怎麼量、準不準 | — |
+| 問題與聯絡 `#faq` | 常見問題、聯絡表單 (存到資料庫，管理員用 `GET /api/admin/contacts` 讀) | `POST /api/contact` |
+| 登入 / 註冊 `#login` | | `POST /api/auth/login`、`/register` |
+| 帳號 `#account` | 頭像、名稱、基本資料、修改密碼、登出、刪除我的所有資料 | `/api/auth/*` |
+
+API 規格與欄位對照：[`design/README.md`](design/README.md)、[`docs/規則.md`](docs/規則.md)。
 
 ## 專案結構
 
@@ -66,9 +72,9 @@ skinlens/
   db.py                        MongoDB 連線、集合、索引 (繁體中文排序 zh_Hant)
   auth.py                      註冊 / 登入 / 登出 / 權限檢查
   routes/
-    pages.py                   頁面路由 (Jinja2 樣板)
-    api.py                     分析、歷史紀錄、知識庫 API
-    admin.py                   後台 API (統計、標註、訓練、匯出)
+    pages.py                   提供前端 (design/web-prototype/src) 的首頁與 css / js / icons
+    api.py                     分析、歷史紀錄、聯絡表單、知識庫 API
+    admin.py                   後台 API (統計、標註、訓練、匯出、聯絡表單訊息)
   services/
     analyzer.py                分析流程：前處理 → 指標 → (模型校正) → 連拍合併 → 族群常模 → 報告
     trainer.py                 Gradient Boosting 訓練 / 預測
@@ -80,9 +86,8 @@ skinlens/
     wrinkle_seg.py             AI 皺紋分割推論 (ONNX Runtime，CPU)
     acne_seg.py                AI 痘痘偵測推論 (ONNX Runtime，CPU) 與 Hayashi 痤瘡分級換算
     knowledge.py               指標意義、原因、依嚴重度的建議、就醫提醒
-  templates/  static/          前端 (Bootstrap + jQuery)
-    static/js/capture.js       網頁拍照流程 (語音引導、睜眼影格、閉眼連拍、側臉)
-    static/js/facepose.js      瀏覽器內的 MediaPipe 臉部偵測 (即時頭部角度，引導正對鏡頭)
+design/web-prototype/src/       前端 (index.html、css、js/views 各畫面、js/api/flask.js 接後端)
+    js/views/capture.js        網頁拍照流程 (語音、嗶聲、震動提示、睜眼影格、閉眼連拍、側臉)
 scripts/
   download_models.py           下載 MediaPipe 模型與網頁版偵測程式
   import_ffhq_wrinkle.py       匯入 FFHQ-Wrinkle 人工皺紋標註
@@ -105,7 +110,7 @@ scripts/
   build_norms.py               族群常模：FFHQ + FFHQ-Aging 年齡 / 性別標籤 → models/norms.json
   migrate_sqlite.py            舊版 SQLite 資料轉移到 MongoDB
   train_cnn.py                 第二階段 CNN (資料多時再用)
-tests/test_app.py              端對端測試 (uv run pytest)
+tests/                         端對端測試 (uv run pytest)：test_app 後端、test_frontend 前端用到的每支 API
 docs/                          架構圖 (draw.io) 與產生腳本
 ```
 
@@ -113,6 +118,7 @@ docs/                          架構圖 (draw.io) 與產生腳本
 
 | 集合 | 用途 | 重要欄位 |
 |---|---|---|
+| `contacts` | 聯絡表單訊息 | name、email、topic、message、user_id、created_at、handled |
 | `users` | 會員 | email (唯一)、name、password_hash、role (user/admin)、profile |
 | `analyses` | 每次分析結果 (會員歷史、同齡百分位) | user_id、age、lighting、overall_score、results、report |
 | `images` | 訓練用照片 | sha256 (唯一)、processed_path、features、split、source |
@@ -167,7 +173,7 @@ docs/                          架構圖 (draw.io) 與產生腳本
 
 ### 網頁拍照流程
 
-VISIA 用拍攝艙固定燈光、頭部位置與相機；手機做不到，改用流程引導 (`static/js/capture.js`)：
+VISIA 用拍攝艙固定燈光、頭部位置與相機；手機做不到，改用流程引導 (`design/web-prototype/src/js/views/capture.js`)：
 
 | 步驟 | 做什麼 | 為什麼 |
 |---|---|---|
@@ -183,7 +189,7 @@ VISIA 用拍攝艙固定燈光、頭部位置與相機；手機做不到，改�
 
 1. **參考族群校準** (`scripts/calibrate.py`)：原本演算法的參數是經驗值，跟真實臉部差很多 (例如毛孔中位數 30，經驗值假設 12，幾乎人人被判「嚴重」)。改用 FFHQ 臉部當參考族群 (和族群常模同一批：49,800 張排除偵測不到臉、左右轉超過 20°、深色眼鏡後 **40,088 張**，`scripts/calibrate_full.py`)，在對數尺度上把第 65 百分位對到嚴重度 50、第 95 百分位對到 85。**斑點、紋理、毛孔、棕色斑、紅色區都用這個分數** (RASI 的泛紅 / 微血管、PAHPI 各項、毛孔的清晰度校正也都用這 40,088 張)。網站更新校準檔後要重新啟動。
 2. **皺紋**用 AI 分割 (U-Net) 畫出的皺紋線直接計分 (見下方「皺紋分割」)。
-3. **校正模型** (`/admin` → 模型訓練，Gradient Boosting)：功能保留，但**目前沒有指標使用**。唯一的評分資料 Kaggle 是 640×640 模糊網路圖
+3. **校正模型** (`POST /api/admin/train`，Gradient Boosting)：功能保留，但**目前沒有指標使用**。唯一的評分資料 Kaggle 是 640×640 模糊網路圖
    (臉寬中位數 272 px、清晰度 3.6；手機網站拍照約 21)，評分只有 0–5 分，用它訓練學到的是「模糊小圖上評分者的習慣」，
    會把高解析度手機照片的分數帶偏，所以 Kaggle 只拿來評估 (`trainer.EVAL_ONLY_SOURCES`)。
 
@@ -333,7 +339,7 @@ VISIA 會和同性別、同年齡、同膚色的臨床資料庫比，給「百�
 - **不分膚色**：沒校準的照片量 ITA° 受曝光影響太大 (暖光室內的淺膚色會量成「深」)，分錯組就比錯對象；
   ITA° 仍會計算並記錄 (`quality.skin_tone`)，之後有可靠的量法再加
 
-演算法、校準曲線或校正模型改了以後，嚴重度會變，要重跑 `uv run python scripts/build_norms.py datasets/ffhq_images1024 --recompute`
+演算法、校準曲線或校正模型改了以後，嚴重度會變，要重跑 `SKINLENS_DEVICE=cuda uv run --extra train python scripts/calibrate_full.py --workers 12` (重新校準並重算常模)
 (49,800 張約 2.5 小時，16 核心)。
 
 ### 皺紋分割 (U-Net，RTX 5090)
@@ -413,7 +419,6 @@ uv run --extra train python scripts/export_acne_onnx.py
 uv run python scripts/reextract_features.py --workers 16   # 特徵計算幾乎都是 CPU，多核心約快 10 倍 (1,195 張約 3 分鐘)
 # 族群校準 + 族群常模 (FFHQ images1024 放在 datasets/ffhq_images1024；RTX 5090 + 12 程序約 1.5 小時，系統記憶體約用 40 GB)
 SKINLENS_DEVICE=cuda uv run --extra train python scripts/calibrate_full.py --workers 12
-# 再到 /admin → 模型訓練
 ```
 
 資料集授權：FFHQ-Wrinkle 為 CC BY-NC-SA 4.0 (禁止商業用途)；Kaggle 資料集頁面未標示授權，僅用於非商業課堂作品。

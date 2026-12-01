@@ -97,6 +97,7 @@ SL.apiMock = function () {
     var h = hidden(), mine = read(STORE, []);
     return (Array.isArray(mine) ? mine : []).concat(SEED.filter(function (r) { return h.indexOf(r.id) < 0; }).map(seedRecord));
   }
+  var allRecords = all;   // 帳號區塊裡的 all() 是帳號清單，刪除資料時要用這個
 
   return {
     capabilities: { demo: true, resetDemo: true, sample: true, accounts: true },
@@ -207,7 +208,16 @@ SL.apiMock = function () {
           });
         },
         uploadAvatar: function (file) { return need().then(function (u) { return square(file).then(function (d) { u.avatar = d; return wait(put(u)); }); }); },
-        deleteAvatar: function () { return need().then(function (u) { u.avatar = null; return wait(put(u)); }); }
+        deleteAvatar: function () { return need().then(function (u) { u.avatar = null; return wait(put(u)); }); },
+        deleteData: function () {
+          return need().then(function (u) {
+            var recs = allRecords(), n = recs.length;   // 紀錄全部隱藏 / 刪除、頭像移除 (帳號保留)
+            write(HIDE, recs.map(function (r) { return r.id; }).filter(function (id) { return /^s\d$/.test(id); }).concat(hidden()));
+            try { localStorage.removeItem(STORE); } catch (e) {}
+            u.avatar = null;
+            return wait({ deleted: n, user: put(u) });
+          });
+        }
       };
     })()
   };

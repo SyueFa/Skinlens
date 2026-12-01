@@ -124,14 +124,14 @@ class Diagram:
 
 # ======================================================== 圖 1：系統架構
 A = Diagram("系統架構圖", 1220, 800)
-A.band("bA", 20, 20, 900, 160, "使用者端（瀏覽器）", "HTML · CSS · JavaScript · jQuery · Bootstrap 5", "client")
-for i, (t, s) in enumerate([("首頁 / 拍照上傳", "拍攝規範提示"), ("分析報告頁", "8 指標 · 問題區域 · 建議"),
-                            ("歷史紀錄", "前後比較趨勢圖"), ("指標百科", "代表什麼 · 怎麼改善"), ("後台", "標註 · 訓練 · 統計")]):
+A.band("bA", 20, 20, 900, 160, "使用者端（瀏覽器）", "HTML · CSS · JavaScript（單頁應用，由 Flask 提供）", "client")
+for i, (t, s) in enumerate([("拍照 / 上傳", "語音引導 · 連拍 · 側臉"), ("分析報告", "6 指標 · 問題區域 · 建議"),
+                            ("我的紀錄", "趨勢 · 兩次比較"), ("指標百科 / 聯絡", "代表什麼 · 怎麼改善"), ("帳號", "頭像 · 密碼 · 刪除資料")]):
     A.box(f"p{i}", 40 + i * 176, 82, 160, 72, t, s, "client")
 
 A.band("bB", 20, 240, 900, 150, "Flask 後端（Python 3.12）", "Blueprint 路由 · JSON API · 管理員登入驗證", "server")
-for i, (t, s) in enumerate([("分析 API", "POST /api/analyze"), ("歷史 API", "GET /api/history"),
-                            ("知識庫 API", "GET /api/knowledge"), ("後台 API", "/api/admin/*（需登入）")]):
+for i, (t, s) in enumerate([("分析 API", "POST /api/analyze"), ("紀錄 API", "/api/history"),
+                            ("帳號 / 聯絡 API", "/api/auth/* · /api/contact"), ("後台 API", "/api/admin/*（管理員）")]):
     A.box(f"s{i}", 40 + i * 220, 300, 200, 64, t, s, "server")
 
 A.band("bC", 20, 450, 900, 140, "影像分析引擎", "OpenCV · MediaPipe · scikit-image · scikit-learn", "engine")

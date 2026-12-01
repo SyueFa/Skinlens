@@ -5,7 +5,7 @@ import os
 from flask import Blueprint, request, jsonify, send_file, abort, Response, g
 from pymongo import ReturnDocument
 from ..auth import admin_required
-from ..db import users, subjects, images, annotations, analyses, model_versions, lesion_labels, INDICATORS, oid, now
+from ..db import users, subjects, images, annotations, analyses, model_versions, lesion_labels, contacts, INDICATORS, oid, now
 from ..services import trainer, lesions
 
 bp = Blueprint("admin", __name__, url_prefix="/api/admin")
@@ -16,6 +16,16 @@ bp = Blueprint("admin", __name__, url_prefix="/api/admin")
 def _guard():
     """這個 Blueprint 底下全部 API 都要管理員權限。"""
     return None
+
+
+@bp.get("/contacts")
+@admin_required
+def contact_list():
+    """聯絡表單的訊息 (新到舊，最多 200 筆)。"""
+    rows = contacts.find().sort("created_at", -1).limit(200)
+    return jsonify([{"id": str(c["_id"]), "name": c.get("name"), "email": c["email"], "topic": c["topic"],
+                     "message": c["message"], "created_at": c["created_at"].isoformat(), "handled": c.get("handled", False)}
+                    for c in rows])
 
 
 @bp.get("/stats")

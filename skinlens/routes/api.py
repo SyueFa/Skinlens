@@ -1,9 +1,10 @@
 """使用者 API：膚況分析、歷史紀錄、指標知識庫。"""
 import json
 import os
+import re
 from flask import Blueprint, request, jsonify, g, send_file, abort
 from ..auth import login_required
-from ..db import analyses, LIGHTINGS, oid
+from ..db import analyses, contacts, LIGHTINGS, now, oid
 from ..analysis.knowledge import INDICATORS as KB, LEVELS, GENERAL_TIPS, DISCLAIMER
 from ..services import analyzer
 
@@ -163,6 +164,28 @@ def history_delete_all():
     for a in rows:
         _delete_analysis(a)
     return jsonify(ok=True, deleted=len(rows))
+
+
+# ------------------------------------------------------------ 聯絡表單
+CONTACT_TOPICS = ("分析結果", "拍照問題", "帳號與隱私", "其他")
+MAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+@bp.post("/contact")
+def contact():
+    """聯絡表單：存到 contacts 集合 (管理員用 GET /api/admin/contacts 讀)，不寄信。不用登入。"""
+    d = request.get_json(silent=True) or {}
+    name, email, msg = (str(d.get(k) or "").strip() for k in ("name", "email", "message"))
+    topic = d.get("topic") if d.get("topic") in CONTACT_TOPICS else "其他"
+    if not MAIL_RE.match(email) or len(email) > 120:
+        return jsonify(error="請填正確的 Email，我們才能回覆你"), 400
+    if not msg:
+        return jsonify(error="請寫下想告訴我們的內容"), 400
+    if len(msg) > 2000 or len(name) > 60:
+        return jsonify(error="內容太長了，請精簡到 2,000 字以內"), 400
+    contacts.insert_one({"name": name or None, "email": email, "topic": topic, "message": msg,
+                         "user_id": g.user["_id"] if g.user else None, "created_at": now(), "handled": False})
+    return jsonify(ok=True, delivered=True), 201
 
 
 # ------------------------------------------------------------ 知識庫
