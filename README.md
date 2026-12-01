@@ -89,11 +89,10 @@ skinlens/
 design/web-prototype/src/       前端 (index.html、css、js/views 各畫面、js/api/flask.js 接後端)
     js/views/capture.js        網頁拍照流程 (語音、嗶聲、震動提示、睜眼影格、閉眼連拍、側臉)
 scripts/
-  download_models.py           下載 MediaPipe 模型與網頁版偵測程式
+  download_models.py           下載 MediaPipe 臉部模型 face_landmarker.task (新電腦安裝時要跑)
   import_ffhq_wrinkle.py       匯入 FFHQ-Wrinkle 人工皺紋標註
   import_kaggle_skin.py        匯入 Kaggle 人工評分 (毛孔、紅色區、斑點、紋理)
   import_folder.py             批次匯入照片 + labels.csv
-  calibrate.py                 用參考族群校準嚴重度曲線 → models/calib.json (舊，1,000 張)
   calibrate_full.py            用全部 FFHQ (約 4 萬張) 重新校準所有族群校準 + 族群常模 (GPU)
   calibrate_advice.py          用全部 FFHQ 重算個人化建議的門檻 → models/advice_calib.json (GPU)
   fit_chromophore.py           估計黑色素 / 血紅素方向 → models/chromophore.json
@@ -109,8 +108,6 @@ scripts/
   train_acne_seg.py            痘痘偵測 U-Net 訓練與評分 (逐顆 F1、Hayashi 等級一致率)
   export_acne_onnx.py          痘痘 U-Net 轉 ONNX → models/acne_seg.onnx / .json
   build_norms.py               族群常模：FFHQ + FFHQ-Aging 年齡 / 性別標籤 → models/norms.json
-  migrate_sqlite.py            舊版 SQLite 資料轉移到 MongoDB
-  train_cnn.py                 第二階段 CNN (資料多時再用)
 tests/                         端對端測試 (uv run pytest)：test_app 後端、test_frontend 前端用到的每支 API
 docs/                          架構圖 (draw.io) 與產生腳本
 ```
@@ -189,7 +186,7 @@ VISIA 用拍攝艙固定燈光、頭部位置與相機；手機做不到，改�
 
 ## 準確度：怎麼計分、怎麼驗證
 
-1. **參考族群校準** (`scripts/calibrate.py`)：原本演算法的參數是經驗值，跟真實臉部差很多 (例如毛孔中位數 30，經驗值假設 12，幾乎人人被判「嚴重」)。改用 FFHQ 臉部當參考族群 (和族群常模同一批：49,800 張排除偵測不到臉、左右轉超過 20°、深色眼鏡後 **40,088 張**，`scripts/calibrate_full.py`)，在對數尺度上把第 65 百分位對到嚴重度 50、第 95 百分位對到 85。**斑點、紋理、毛孔、棕色斑、紅色區都用這個分數** (RASI 的泛紅 / 微血管、PAHPI 各項、毛孔的清晰度校正也都用這 40,088 張)。網站更新校準檔後要重新啟動。
+1. **參考族群校準** (`scripts/calibrate_full.py`)：原本演算法的參數是經驗值，跟真實臉部差很多 (例如毛孔中位數 30，經驗值假設 12，幾乎人人被判「嚴重」)。改用 FFHQ 臉部當參考族群 (和族群常模同一批：49,800 張排除偵測不到臉、左右轉超過 20°、深色眼鏡後 **40,088 張**)，在對數尺度上把第 65 百分位對到嚴重度 50、第 95 百分位對到 85。**斑點、紋理、毛孔、棕色斑、紅色區都用這個分數** (RASI 的泛紅 / 微血管、PAHPI 各項、毛孔的清晰度校正也都用這 40,088 張)。網站更新校準檔後要重新啟動。
 2. **皺紋**用 AI 分割 (U-Net) 畫出的皺紋線直接計分 (見下方「皺紋分割」)。
 3. **校正模型** (`POST /api/admin/train`，Gradient Boosting)：功能保留，但**目前沒有指標使用**。唯一的評分資料 Kaggle 是 640×640 模糊網路圖
    (臉寬中位數 272 px、清晰度 3.6；手機網站拍照約 21)，評分只有 0–5 分，用它訓練學到的是「模糊小圖上評分者的習慣」，
