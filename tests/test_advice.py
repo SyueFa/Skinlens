@@ -38,3 +38,14 @@ def test_advice_triggers_only_above_threshold():
     assert K.personal_advice("wrinkles", {"by_region": reg}) == []
     reg.update(crow_r=K.WRINKLE_TH["crow"], nasolabial=K.WRINKLE_TH["nasolabial"])
     assert len(K.personal_advice("wrinkles", {"by_region": reg})) == 2
+
+
+def test_excellent_level_only_acne():
+    """等級優良時只提痘痘 (紅色區分數看面積，痘痘多但面積小仍可能是優良)，其他建議都不提。"""
+    many = {"inflamed_spots": int(K.SUB_TH["inflamed"]) + 5, "diffuse_pct": 99.0, "vessel_pct": 99.0}
+    adv = K.personal_advice("red_areas", many, level=0)
+    assert len(adv) == 1 and "發炎紅點" in adv[0][0]
+    assert K.personal_advice("red_areas", {**many, "inflamed_spots": 0}, level=0) == []
+    reg = {"forehead": 999, "glabella": 999, "crow_l": 999, "crow_r": 999, "under_eye": 999, "nasolabial": 999}
+    assert K.personal_advice("wrinkles", {"by_region": reg}, level=0) == []
+    assert K.personal_advice("brown_spots", {"diffuse_pct": 99, "count": 99}, level=0) == []

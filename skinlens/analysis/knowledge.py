@@ -160,9 +160,13 @@ REGION_NAMES = {"forehead": "額頭", "glabella": "眉間", "crow_l": "左眼尾
                 "nose": "鼻子", "cheek_l": "左臉頰", "cheek_r": "右臉頰", "nasolabial": "法令紋", "chin": "下巴"}
 
 
-def personal_advice(key, r):
-    """依病灶類型與位置，回傳 [(你的情況, 建議), ...]。只看已經算好的子量測，等級低時回傳空的。"""
+def personal_advice(key, r, level=1):
+    """依病灶類型與位置，回傳 [(你的情況, 建議), ...]。只看已經算好的子量測。
+    level = 這個指標的等級：優良 (0) 時不提建議 (避免沒問題也一堆建議)，唯一例外是發炎紅點 (痘痘)：
+    紅色區的分數看的是面積，痘痘多但面積小時仍可能是優良，這時也要給痘痘照護建議。"""
     out = []
+    if level < 1 and key != "red_areas":
+        return out
     reg = r.get("by_region", {})
     if key == "spots":
         b, rd = r.get("brown_count", 0), r.get("red_count", 0)
@@ -176,6 +180,8 @@ def personal_advice(key, r):
         if r.get("inflamed_spots", 0) >= SUB_TH["inflamed"]:
             out.append((f"有 {r['inflamed_spots']} 個發炎紅點 (比多數人多)，像是發炎中的痘痘",
                         "痘痘照護：水楊酸疏通毛孔、過氧化苯甲醯 (BPO) 局部抗菌；不要擠"))
+        if level < 1:
+            return out
         if r.get("diffuse_pct", 0) >= SUB_TH["red_diffuse"]:
             out.append((f"大片泛紅約占分析範圍 {r['diffuse_pct']:.0f}%，可能是屏障受損或敏感",
                         "先暫停酸類與 A 醇 2~4 週，用神經醯胺、積雪草、泛醇修護；洗臉用溫水"))
