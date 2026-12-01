@@ -26,6 +26,7 @@ IMAGES = ROOT / "datasets" / "ffhq_images1024"
 CACHE = ROOT / "data" / "norms" / "advice_measures.jsonl"
 OUT = ROOT / "models" / "advice_calib.json"
 PCT = 75
+NOISE_PCT = 10     # 正值最小的 10% 當成雜訊
 
 
 def _init():
@@ -83,9 +84,12 @@ def sig_up(x):
 
 def threshold(v):
     """超過門檻的人不超過 (100 - PCT)% 的最小門檻。連續的量測就是第 PCT 百分位；
-    很多人是 0 或小整數 (眉間皺紋、發炎紅點數) 時，直接取百分位會讓大半的人都觸發，所以往上找。"""
+    很多人是 0 或小整數 (眉間皺紋、發炎紅點數) 時，直接取百分位會讓大半的人都觸發，所以往上找。
+    門檻也不低於正值的第 NOISE_PCT 百分位：大多數人是 0 的量測 (眉間約 78% 是 0)，極小的正值多半是零星雜訊
+    (眉間正值最小的 10% 都 < 5)，不算「皺紋明顯」。"""
     v = np.asarray(v, float)
-    t = float(np.percentile(v, PCT))
+    pos = v[v > 0]
+    t = max(float(np.percentile(v, PCT)), float(np.percentile(pos, NOISE_PCT)) if len(pos) else 0.0)
     for u in np.unique(v[v >= t]):
         if u > 0 and np.mean(v >= sig_up(u)) <= (100 - PCT) / 100:
             return sig_up(u)

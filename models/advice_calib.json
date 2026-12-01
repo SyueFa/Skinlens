@@ -1,0 +1,33 @@
+{
+  "n": 40088,
+  "percentile": 75,
+  "created": "2026-12-02T02:41:43",
+  "sub": {
+    "inflamed": 2.0,
+    "red_diffuse": 3.9,
+    "vessel": 0.2,
+    "brown_diffuse": 3.1,
+    "brown_focal": 11
+  },
+  "sub_trigger_pct": {
+    "inflamed": 24.8,
+    "red_diffuse": 24.8,
+    "vessel": 24.6,
+    "brown_diffuse": 24.8,
+    "brown_focal": 23.9
+  },
+  "wrinkle": {
+    "forehead": 14,
+    "glabella": 4.7,
+    "crow": 58,
+    "under_eye": 36,
+    "nasolabial": 83
+  },
+  "wrinkle_trigger_pct": {
+    "forehead": 24.9,
+    "glabella": 19.6,
+    "crow": 25.0,
+    "under_eye": 24.7,
+    "nasolabial": 24.3
+  }
+}
