@@ -95,6 +95,7 @@ scripts/
   import_folder.py             批次匯入照片 + labels.csv
   calibrate.py                 用參考族群校準嚴重度曲線 → models/calib.json (舊，1,000 張)
   calibrate_full.py            用全部 FFHQ (約 4 萬張) 重新校準所有族群校準 + 族群常模 (GPU)
+  calibrate_advice.py          用全部 FFHQ 重算個人化建議的門檻 → models/advice_calib.json (GPU)
   fit_chromophore.py           估計黑色素 / 血紅素方向 → models/chromophore.json
   fit_color_ref.py             估計校色參考色 (眼白本身略帶黃紅) → models/color_ref.json
   eval_color_norm.py           校色評估 (合成燈光 / 手機色偏後能不能校回同一個顏色)
@@ -150,7 +151,8 @@ docs/                          架構圖 (draw.io) 與產生腳本
      → 族群常模 (services/analyzer._percentiles，models/norms.json)：和同年齡、同性別的 FFHQ 參考族群比，
         「贏過 X% 的人」；依序找樣本數 ≥ 30 的最細分組：年齡 + 性別 → 年齡 → 性別 → 所有人
      → 報告 + 建議 (analysis/knowledge.py)：優先改善 3 項 (比同齡同性別差最多的先處理)、依病灶類型與位置的
-        個人化建議 (例如紅色區分成發炎紅點 / 大片泛紅 / 血管)、可信度標示 (已驗證 / 準確度中等 / 僅供參考)、
+        個人化建議 (例如紅色區分成發炎紅點 / 大片泛紅 / 血管；子量測超過 FFHQ 4 萬張的第 75 百分位才出現，
+        scripts/calibrate_advice.py → models/advice_calib.json)、可信度標示 (已驗證 / 準確度中等 / 僅供參考)、
         拍攝品質對哪些指標有影響
 ```
 
@@ -340,7 +342,7 @@ VISIA 會和同性別、同年齡、同膚色的臨床資料庫比，給「百�
   ITA° 仍會計算並記錄 (`quality.skin_tone`)，之後有可靠的量法再加
 
 演算法、校準曲線或校正模型改了以後，嚴重度會變，要重跑 `SKINLENS_DEVICE=cuda uv run --extra train python scripts/calibrate_full.py --workers 12` (重新校準並重算常模)
-(49,800 張約 2.5 小時，16 核心)。
+(49,800 張約 2.5 小時，16 核心)，再跑 `scripts/calibrate_advice.py --workers 12` 重算個人化建議的門檻 (約 1.5 小時)。
 
 ### 皺紋分割 (U-Net，RTX 5090)
 
@@ -419,6 +421,8 @@ uv run --extra train python scripts/export_acne_onnx.py
 uv run python scripts/reextract_features.py --workers 16   # 特徵計算幾乎都是 CPU，多核心約快 10 倍 (1,195 張約 3 分鐘)
 # 族群校準 + 族群常模 (FFHQ images1024 放在 datasets/ffhq_images1024；RTX 5090 + 12 程序約 1.5 小時，系統記憶體約用 40 GB)
 SKINLENS_DEVICE=cuda uv run --extra train python scripts/calibrate_full.py --workers 12
+# 個人化建議的門檻 (同一批照片的第 75 百分位)
+SKINLENS_DEVICE=cuda uv run --extra train python scripts/calibrate_advice.py --workers 12
 ```
 
 資料集授權：FFHQ-Wrinkle 為 CC BY-NC-SA 4.0 (禁止商業用途)；Kaggle 資料集頁面未標示授權，僅用於非商業課堂作品。
