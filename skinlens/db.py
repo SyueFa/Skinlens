@@ -24,6 +24,7 @@ db = client[MONGO_DB]
 users, subjects, images = db.users, db.subjects, db.images
 annotations, analyses, model_versions = db.annotations, db.analyses, db.model_versions
 lesion_labels = db.lesion_labels
+contacts = db.contacts              # 聯絡表單的訊息 (POST /api/contact)
 
 
 def now():
@@ -43,10 +44,11 @@ def oid(s):
 def init_db():
     """建立集合 (預設繁體中文排序) 與索引。重複執行沒關係。"""
     existing = set(db.list_collection_names())
-    for name in ("users", "subjects", "images", "annotations", "analyses", "model_versions", "lesion_labels"):
+    for name in ("users", "subjects", "images", "annotations", "analyses", "model_versions", "lesion_labels", "contacts"):
         if name not in existing:
             db.create_collection(name, collation=COLLATION_ZH)
     users.create_index("email", unique=True)
+    contacts.create_index("created_at")
     subjects.create_index("code", unique=True)
     images.create_index("sha256", unique=True)
     images.create_index([("source", ASCENDING), ("created_at", DESCENDING)])

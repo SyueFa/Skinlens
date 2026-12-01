@@ -157,7 +157,7 @@
     if (o) { var x = byId(o.dataset.id); if (x) detail(x); return; }
     var b = e.target.closest(".del"); if (!b) return;
     var r = byId(b.dataset.id); if (!r) return;
-    D.ask("刪除這筆紀錄？", label(r) + " 的分析結果會從這台裝置刪除，無法復原。", "刪除", function () {
+    D.ask("刪除這筆紀錄？", label(r) + " 的分析結果會刪除，無法復原。", "刪除", function () {
       SL.api.deleteRecord(r.id).then(function () {
         if (S.savedRecordId === r.id) { S.savedId = null; S.savedRecordId = null; $("saveBtn").textContent = "儲存到我的紀錄"; }
         S.records = S.records.filter(function (x) { return x.id !== r.id; });

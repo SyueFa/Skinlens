@@ -1,16 +1,40 @@
 (function () {
   var ui = SL.ui, $ = ui.$, S = SL.state, STEPS = SL.content.steps, TICK = 1100, stream = null, busy = false, seq = 0;
 
+  // 語音、嗶聲、震動提示 (閉眼時靠聲音知道拍好了)；不支援的瀏覽器就安靜地略過
+  var audio = null;
+  function beep(freq, ms) {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === "suspended") audio.resume();
+      var o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = freq; g.gain.value = 0.15;
+      o.connect(g); g.connect(audio.destination);
+      o.start(); o.stop(audio.currentTime + ms / 1000);
+    } catch (e) {}
+  }
+  function say(text) {
+    try {
+      if (!window.speechSynthesis) return;
+      speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = "zh-TW"; u.rate = 1.05;
+      speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+
   function stop() {
     seq++;
     stopFrames();
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
     busy = false; $("capStart").removeAttribute("aria-disabled");
     if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
     var v = $("capVideo"); v.srcObject = null; v.hidden = true;
     document.querySelector(".cam").classList.remove("live");
   }
 
-  // 拍照品質照 Flask 網站 (skinlens/static/js/capture.js)：跟鏡頭要最高解析度；支援的瀏覽器 (Android Chrome)
+  // 拍照品質：跟鏡頭要最高解析度；支援的瀏覽器 (Android Chrome)
   // 用真正的拍照功能拿感光元件完整解析度，不支援 (iPhone Safari) 才用影片畫面。毛孔、紋理要越清楚越好
   var VIDEO_IDEAL = { width: { ideal: 4096 }, height: { ideal: 3072 } }, VIDEO_FALLBACK = { width: { ideal: 1920 }, height: { ideal: 1440 } };
   var STILL_MAX_SIDE = 4096, FRAME_MAX_SIDE = 1280, PHOTO_TIMEOUT_MS = 4000;
@@ -116,6 +140,7 @@
 
   function start() {
     if (busy) return;
+    beep(660, 1);   // 在按鈕事件當下啟動音效 (瀏覽器規定要有使用者操作，等相機權限之後再啟動 Safari 會擋)
     busy = true; $("capStart").setAttribute("aria-disabled", "true");
     var id = ++seq;
     open(id).then(function () { if (id === seq) run(true, id); }, function () {
@@ -136,6 +161,7 @@
       if (i >= STEPS.length) {
         cnt.textContent = "✓"; $("capTitle").textContent = "拍攝完成"; $("capSub").textContent = "正在上傳照片";
         live.textContent = "拍攝完成，正在上傳照片";
+        beep(1320, 400); buzz(200); say("拍攝完成");
         stop();
         ui.later(function () { location.hash = "#analyzing"; }, 1200);
         return;
@@ -145,6 +171,7 @@
       $("capTitle").textContent = st.t; $("capSub").textContent = st.s;
       live.textContent = "步驟 " + (i + 1) + "：" + st.t + "。" + st.s;
       face.className = "face" + (st.f ? " " + st.f : "");
+      say(st.t + "。" + st.s); buzz(60);
       Array.prototype.forEach.call(dots, function (d, k) { d.classList.toggle("on", k <= i); });
       cnt.textContent = "";
       if (i === 0 && innerWidth < 900) $("capTitle").scrollIntoView({ behavior: ui.motionOK ? "smooth" : "auto", block: "center" });
@@ -153,6 +180,7 @@
         var n = 3;
         (function count() {
           cnt.textContent = n; cnt.classList.remove("pop"); void cnt.offsetWidth; cnt.classList.add("pop");
+          beep(880, 120);
           ui.later(function () {
             n--;
             if (n > 0) count();
@@ -166,7 +194,13 @@
                 else if (S.photo && STEPS[i].key === "eyesClosed") { S.photo.frames.eyesClosed = fs[0]; S.photo.frames.bursts = fs.slice(1); }
                 else if (S.photo) S.photo.frames[STEPS[i].key] = fs[0];
               }) : Promise.resolve();
-              shot.then(function () { if (id === seq) ui.later(function () { ring.classList.remove("ok"); step(i + 1); }, 800); });
+              shot.then(function () {
+                if (id !== seq) return;
+                // 拍好了：嗶一聲；閉眼那步嗶兩聲 (畫面上寫「聽到嗶兩聲就可以睜眼」)
+                beep(1320, 150); buzz(80);
+                if (STEPS[i].key === "eyesClosed") setTimeout(function () { if (id === seq) beep(1320, 150); }, 250);
+                ui.later(function () { ring.classList.remove("ok"); step(i + 1); }, 800);
+              });
             }
           }, TICK);
         })();

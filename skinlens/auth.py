@@ -1,13 +1,13 @@
 """會員註冊 / 登入 / 登出 (Flask session + 雜湊密碼)、帳號設定 (名稱、密碼、頭像) 與權限檢查。
 
-Flask 網站的帳號頁和 design/web-prototype 的 flask.js 共用這組 API (規格見 design/README.md)。
+網站前端 (design/web-prototype 的 flask.js) 使用這組 API (規格見 design/README.md)。
 錯誤一律回 {error: 給使用者看的中文訊息}。
 """
 import io
 import re
 import time
 from functools import wraps
-from flask import Blueprint, request, session, jsonify, redirect, url_for, g, send_file
+from flask import Blueprint, request, session, jsonify, g, send_file
 from pymongo.errors import DuplicateKeyError
 from werkzeug.security import generate_password_hash, check_password_hash
 from .db import users, now, oid
@@ -51,17 +51,12 @@ def load_current_user():
     g.user = u
 
 
-def _wants_json():
-    return request.path.startswith("/api/")
-
-
 def login_required(fn):
+    """API 用：沒登入回 401 (前端會清掉登入狀態、轉到登入畫面)。"""
     @wraps(fn)
     def wrapper(*a, **kw):
         if not g.user:
-            if _wants_json():
-                return jsonify(error="請先登入"), 401
-            return redirect(url_for("pages.login", next=request.path))
+            return jsonify(error="請先登入"), 401
         return fn(*a, **kw)
     return wrapper
 
@@ -70,13 +65,9 @@ def admin_required(fn):
     @wraps(fn)
     def wrapper(*a, **kw):
         if not g.user:
-            if _wants_json():
-                return jsonify(error="請先登入"), 401
-            return redirect(url_for("pages.login", next=request.path))
+            return jsonify(error="請先登入"), 401
         if g.user.get("role") != "admin":
-            if _wants_json():
-                return jsonify(error="需要管理員權限"), 403
-            return redirect(url_for("pages.index"))
+            return jsonify(error="需要管理員權限"), 403
         return fn(*a, **kw)
     return wrapper
 

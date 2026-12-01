@@ -27,11 +27,9 @@ check.failed = 0
 def run():
     c = app.test_client()
     print("[頁面 - 未登入]")
-    for p in ["/", "/knowledge", "/about", "/login", "/register"]:
-        check(c.get(p).status_code == 200, f"GET {p} 200")
-    for p in ["/history", "/account", "/admin"]:
-        r = c.get(p)
-        check(r.status_code == 302 and "/login" in r.headers["Location"], f"GET {p} 未登入 → 導向登入")
+    check(c.get("/").status_code == 200, "GET / (前端) 200")
+    for p in ["/knowledge", "/login", "/history", "/admin", "/static/css/style.css"]:
+        check(c.get(p).status_code == 404, f"舊版頁面 {p} 已移除 404")
     check(c.get("/nope").status_code == 404, "不存在頁面 404")
     check(c.get("/api/history").status_code == 401, "API 未登入 401")
     check(c.get("/api/admin/stats").status_code == 401, "後台 API 未登入 401")
@@ -69,9 +67,6 @@ def run():
     check(c.post("/api/auth/register", json={"email": "USER@test.local", "password": "password1"}).status_code == 409, "重複 Email 409 (不分大小寫)")
     check(c.put("/api/auth/profile", json={"age": 28, "gender": "F", "skin_type": "oily"}).status_code == 200, "更新個人資料")
     check(c.put("/api/auth/profile", json={"age": 300}).status_code == 400, "年齡超出範圍 400")
-    for p in ["/history", "/account"]:
-        check(c.get(p).status_code == 200, f"GET {p} 登入後 200")
-    check(c.get("/admin").status_code == 302, "一般會員進後台 → 導回")
     check(c.get("/api/admin/stats").status_code == 403, "一般會員後台 API 403")
 
     print("[歷史紀錄]")
@@ -94,7 +89,6 @@ def run():
     det = c.get(f"/api/history/{ids[0]}").get_json()
     check(det["has_image"] and "overlay" not in det["indicators"][0], "紀錄詳情 (不含 base64 圖)")
     check(c.get(f"/api/history/{ids[0]}/image").status_code == 200, "紀錄照片可讀")
-    check(c.get(f"/history/{ids[0]}").status_code == 200, "報告頁 200")
     check(c.get("/api/history/zzz").status_code == 404, "錯誤 id 404")
 
     other = app.test_client()
@@ -115,7 +109,6 @@ def run():
     print("[後台]")
     check(c.post("/api/auth/login", json={"email": "admin@test.local", "password": "wrong"}).status_code == 401, "管理員密碼錯 401")
     check(c.post("/api/auth/login", json={"email": "admin@test.local", "password": "admin-pass-123"}).status_code == 200, "管理員登入")
-    check(c.get("/admin").status_code == 200, "後台頁 200")
     s = c.get("/api/admin/stats").get_json()
     check(s["images"] == 1 and s["users"] == 3, f"統計 ({s['images']} 照片, {s['users']} 會員)")
     imgs = c.get("/api/admin/images").get_json()
@@ -132,7 +125,6 @@ def run():
     check(csv.status_code == 200 and b"label_spots" in csv.data, "匯出 CSV")
 
     print("[逐顆病灶標註]")
-    check(c.get("/admin/lesions").status_code == 200, "病灶標註頁 200")
     check(c.get(f"/api/admin/lesions/{iid}?indicator=wrinkles").status_code == 400, "不能逐顆標註的指標 400")
     r = c.get(f"/api/admin/lesions/{iid}?indicator=spots")
     lj = r.get_json()
