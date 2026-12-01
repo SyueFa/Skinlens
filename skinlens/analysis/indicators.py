@@ -16,7 +16,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 from skimage.filters import frangi
-from . import acne_seg, chromophore, color, pahpi, rasi, wrinkle_seg
+from . import acne_seg, chromophore, color, pahpi, rasi, sharpness, wrinkle_seg
 from .preprocess import hires, base_res, to_face_scale
 from skimage.measure import label, regionprops
 
@@ -578,6 +578,7 @@ def detect_texture(pp):
     local = 100 * np.sqrt(np.maximum(cv2.blur(dog ** 2, (k, k)), 0))
     mask = to_face_scale((local > max(1.6 * raw, 1.0)) & zone, pp)
     res = _pack("texture", raw, 0, mask, {})
+    # 不做清晰度校正：校正後和年齡、Kaggle 的相關都變低 (清晰度是用臉部細節算的，粗糙皮膚本身細節就多，會連真的紋理一起扣掉)
     res["noise"] = round(noise, 3)
     res["noise_ratio"] = round(raw / max(noise, 1e-3), 3)
     res["by_region"] = {r: round(rough((hr["regions"][r] > 0) & zone), 3) for r in TEXTURE_ROI
@@ -609,8 +610,8 @@ def detect_pores(pp):
     base = _pores_at(pp, base_res(pp))
     if base is None:
         return _pack("pores", 0, 0, np.zeros(pp["skin"].shape, bool), {})
-    raw, n, mask, sig, by_region = base
-    extra = {"pore_noise": round(100 * sig, 3)}
+    raw, n, mask, sig, by_region, signal = base
+    extra = {"pore_noise": round(100 * sig, 3), "pore_signal": round(signal, 4)}
     hr = hires(pp)
     if hr["k"] > 1.0:
         hi = _pores_at(pp, hr)
@@ -619,11 +620,16 @@ def detect_pores(pp):
             mask = hi[2]                      # 畫在臉上的用高解析度的 (位置比較準、小毛孔也看得到)
     res = _pack("pores", raw, n, mask, {}, extra=extra)
     res["by_region"] = by_region
+    # 計分用不設門檻的暗點訊號、扣掉清晰度 (每 cm² 顆數在一般解析度下主要反映照片清晰度)；量測值仍是顆數 / cm²
+    sev = sharpness.severity("pores", signal, pp["quality"]["blur"])
+    if sev is not None:
+        res["severity_uncorrected"], res["severity"], res["sharpness_corrected"] = res["severity"], sev, True
     return res
 
 
 def _pores_at(pp, hr):
-    """在指定解析度上偵測毛孔 → (每平方公分毛孔數, 個數, 600 px 座標的遮罩, 雜訊, 各分區密度)；範圍太小回傳 None。"""
+    """在指定解析度上偵測毛孔 → (每平方公分毛孔數, 個數, 600 px 座標的遮罩, 雜訊, 各分區密度, 暗點訊號)；範圍太小回傳 None。
+    暗點訊號 = 毛孔響應高於中位數部分的平均 × 1000 (不設門檻，解析度不夠、分不出一顆一顆時也量得到)。"""
     zone = _hr_zone(pp, hr, PORE_ROI)
     if zone.sum() < 500 * hr["k"] ** 2:
         return None
@@ -638,7 +644,8 @@ def _pores_at(pp, hr):
     per_cm2 = lambda sel: label(mask_hr & sel).max() / max(sel.sum() / px_mm ** 2 / 100, 1e-6)
     by_region = {r: round(float(per_cm2((hr["regions"][r] > 0) & zone)), 3) for r in PORE_ROI
                  if ((hr["regions"][r] > 0) & zone).sum() > 200 * hr["k"] ** 2}
-    return per_cm2(zone), n, to_face_scale(mask_hr, pp), sig, by_region
+    signal = float(np.mean(np.clip(resp[zone] - med, 0, None)) * 1000)
+    return per_cm2(zone), n, to_face_scale(mask_hr, pp), sig, by_region, signal
 
 
 # ------------------------------------------------------------------------ UV 光源指標

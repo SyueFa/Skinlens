@@ -55,6 +55,8 @@ def score_basis(k, r):
         return "Hayashi 痤瘡分級"
     if r.get("source") == "model":
         return "校正模型"
+    if r.get("sharpness_corrected"):
+        return "族群校準 (已扣除照片清晰度的影響)"
     if k == "wrinkles" and r.get("method") == "unet":
         return "人工標註校準"
     return "族群校準"
