@@ -15,7 +15,7 @@
 每一項用 FFHQ 族群校準 (P65→50、P95→85，只用「有這類斑點」的人) 換成嚴重度、每 20 分一級 (0–4)；沒有這類斑點就是 0。
 嚴重度 = 50 × 痘疤類三項總分 ÷ 12 + 50 × 其他斑點數量級 ÷ 4 (兩類權重相同；PAHPI 的分級表沒有公開，不自訂切點，用線性)。
 驗證 (Kaggle 斑點人工評分 195 張，ρ)：這個計法 0.305、舊的面積 0.247、三項全部平分 0.162 (scripts/eval_spots_kaggle.py)。
-校準檔：models/pahpi_calib.json (scripts/calibrate_pahpi.py)。
+校準檔：models/pahpi_calib.json (scripts/calibrate_full.py，FFHQ 40,088 張)。
 """
 from __future__ import annotations
 import json
