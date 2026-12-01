@@ -353,8 +353,8 @@ def build_report(pp, results, age, lighting, gender=None):
             "worst_regions": [w[0] for w in worst if w[1] > 0],
             "what": kb["what"], "causes": kb["causes"], "advice": kb["advice"][lv],
             "doctor": kb["doctor"] if lv >= 3 else "",
-            # 個人化：依病灶類型與位置 [(你的情況, 建議)]；等級優良時不提 (避免沒問題也一堆建議)
-            "personal": [list(t) for t in personal_advice(k, r)] if lv >= 1 else [],
+            # 個人化：依病灶類型與位置 [(你的情況, 建議)]；等級優良時只提痘痘 (knowledge.personal_advice)
+            "personal": [list(t) for t in personal_advice(k, r, lv)],
             "reliability": list(RELIABILITY.get(k, ("reference", "僅供參考", ""))),
             "quality_notes": sorted(set(qnotes.get(k, []))),
             "overlay": _b64(overlay(pp["face"], r["mask"], COLORS[k])),
