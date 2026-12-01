@@ -10,7 +10,7 @@ E、P、T 原本是醫師目測的 0–4 分，這裡換成量測值：
   P  這一區的 AI 痘痘數換算成「整個半臉都這麼密會有幾顆」，再套 ACNE04 校正過的 Hayashi 等級 (0–4，已驗證)
   E  這一區泛紅處的強度 (平滑後的血紅素高出全臉基準幾個標準差)；T 這一區血管線條占的面積 %
      沒有醫師評分可以對照，所以用專案的族群校準規則 (FFHQ 第 65 百分位 → 嚴重度 50、第 95 → 85)
-     換成嚴重度再每 20 分一級；這一區沒有泛紅 / 血管就是 0。校準檔：models/rasi_calib.json (scripts/calibrate_rasi.py)
+     換成嚴重度再每 20 分一級；這一區沒有泛紅 / 血管就是 0。校準檔：models/rasi_calib.json (scripts/calibrate_full.py，FFHQ 40,088 張)
   面積係數  這一區被影響的範圍 (泛紅 + 血管 + 每顆痘痘周圍 INVOLVE_MM 的範圍) 占該區的 %
 """
 from __future__ import annotations

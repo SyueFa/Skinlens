@@ -88,7 +88,8 @@ scripts/
   import_ffhq_wrinkle.py       匯入 FFHQ-Wrinkle 人工皺紋標註
   import_kaggle_skin.py        匯入 Kaggle 人工評分 (毛孔、紅色區、斑點、紋理)
   import_folder.py             批次匯入照片 + labels.csv
-  calibrate.py                 用參考族群校準嚴重度曲線 → models/calib.json
+  calibrate.py                 用參考族群校準嚴重度曲線 → models/calib.json (舊，1,000 張)
+  calibrate_full.py            用全部 FFHQ (約 4 萬張) 重新校準所有族群校準 + 族群常模 (GPU)
   fit_chromophore.py           估計黑色素 / 血紅素方向 → models/chromophore.json
   fit_color_ref.py             估計校色參考色 (眼白本身略帶黃紅) → models/color_ref.json
   eval_color_norm.py           校色評估 (合成燈光 / 手機色偏後能不能校回同一個顏色)
@@ -180,7 +181,7 @@ VISIA 用拍攝艙固定燈光、頭部位置與相機；手機做不到，改�
 
 ## 準確度：怎麼計分、怎麼驗證
 
-1. **參考族群校準** (`scripts/calibrate.py`)：原本演算法的參數是經驗值，跟真實臉部差很多 (例如毛孔中位數 30，經驗值假設 12，幾乎人人被判「嚴重」)。改用 1,000 張 FFHQ 臉部當參考族群，在對數尺度上把第 65 百分位對到嚴重度 50、第 95 百分位對到 85。**斑點、紋理、毛孔、棕色斑、紅色區都用這個分數。**
+1. **參考族群校準** (`scripts/calibrate.py`)：原本演算法的參數是經驗值，跟真實臉部差很多 (例如毛孔中位數 30，經驗值假設 12，幾乎人人被判「嚴重」)。改用 FFHQ 臉部當參考族群 (和族群常模同一批：49,800 張排除偵測不到臉、左右轉超過 20°、深色眼鏡後 **40,088 張**，`scripts/calibrate_full.py`)，在對數尺度上把第 65 百分位對到嚴重度 50、第 95 百分位對到 85。**斑點、紋理、毛孔、棕色斑、紅色區都用這個分數** (RASI 的泛紅 / 微血管、PAHPI 各項、毛孔的清晰度校正也都用這 40,088 張)。網站更新校準檔後要重新啟動。
 2. **皺紋**用 AI 分割 (U-Net) 畫出的皺紋線直接計分 (見下方「皺紋分割」)。
 3. **校正模型** (`/admin` → 模型訓練，Gradient Boosting)：功能保留，但**目前沒有指標使用**。唯一的評分資料 Kaggle 是 640×640 模糊網路圖
    (臉寬中位數 272 px、清晰度 3.6；手機網站拍照約 21)，評分只有 0–5 分，用它訓練學到的是「模糊小圖上評分者的習慣」，
@@ -195,7 +196,7 @@ VISIA 用拍攝艙固定燈光、頭部位置與相機；手機做不到，改�
 | 紅色區 | **仿 RASI 混合計分** (泛紅 + 痘痘 + 微血管) | ACNE04 + Acne04-v2 測試組 128 張 (專家逐顆標註)；Roboflow 丘疹、膿皰 | **痘痘 AI 逐顆 F1 0.670 (找到率 65%、正確率 69%)**，痘痘數和專家相關 0.88，Hayashi 等級差一級以內 98%；同一分析範圍的演算法 F1 只有 0.222 |
 | 棕色斑 | 族群校準 | Roboflow：整張分類 (正常 55 張 vs 色斑 212 張) | AUC 0.626 (偏弱) |
 | 紋理 | 族群校準 | FFHQ-Aging 年齡標籤 (成年人 1,500 張) | 和年齡層排序相關 0.455，扣掉照片清晰度後 0.375 |
-| 毛孔 | 族群校準 (**扣除照片清晰度**) | FFHQ 1,561 張 | 原本的每 cm² 個數主要反映照片清晰度 (扣清晰度後和年齡只剩 0.07)；改用暗點訊號扣除清晰度後，和清晰度 ρ 0.54 → 0.05、成年人和年齡 0.09 → 0.22 |
+| 毛孔 | 族群校準 (**扣除照片清晰度**) | FFHQ 40,088 張 | 原本的每 cm² 個數主要反映照片清晰度；改用暗點訊號扣除清晰度後，和清晰度 ρ 0.55 → 0.03、成年人 (9,128 張) 和年齡 0.24 → 0.29 |
 | 紫外線色斑、紫質 | — | — | 實驗性 (需 365nm UV 燈) |
 
 ### Kaggle 人工評分 (只評估) — `scripts/eval_kaggle.py`
@@ -230,7 +231,7 @@ ACNE04 (Wu et al., ICCV 2019，學術用途免費) 的照片 + Acne04-v2 的專�
 就算痘痘數完全正確，換算等級也只有約 55–61% 一致 (這份資料的上限)。AI 的痘痘數換算後：完全一致 60%、差一級以內 98%。
 報告上依 Hayashi 等級換成 0–100 (等級對齊網站的 5 級，每 20 分一級)，和紅色區面積的分數取較嚴重的。
 
-### 斑點混合計分 — `skinlens/analysis/pahpi.py`、`scripts/tune_spot_split.py`、`scripts/calibrate_pahpi.py`、`scripts/eval_spots_kaggle.py`
+### 斑點混合計分 — `skinlens/analysis/pahpi.py`、`scripts/tune_spot_split.py`、`scripts/calibrate_full.py`、`scripts/eval_spots_kaggle.py`
 
 斑點分兩類：和痘痘 AI 偵測範圍距離 ≤ 5 mm 的算**痘疤類**，其餘是**其他斑點 (雀斑等)** (演算法的顏色、大小、成群程度都分不開兩者，接近亂猜；
 這個規則雀斑 99% 分對，痘疤約 1/4 被分進痘疤類)。痘疤類仿 PAHPI (Savory et al., JAAD 2014) 評數量、大小、深淺；其他斑點依雀斑量表只看數量 (密度)；
@@ -243,7 +244,7 @@ ACNE04 (Wu et al., ICCV 2019，學術用途免費) 的照片 + Acne04-v2 的專�
 
 方向變好但不顯著 (+0.057)；計法是在這份資料上比較後選的，結果偏樂觀。
 
-### 紅色區混合計分 (仿 RASI) — `skinlens/analysis/rasi.py`、`scripts/calibrate_rasi.py`、`scripts/eval_rasi_acne04.py`
+### 紅色區混合計分 (仿 RASI) — `skinlens/analysis/rasi.py`、`scripts/calibrate_full.py`、`scripts/eval_rasi_acne04.py`
 
 泛紅、痘痘、微血管都要佔分數比重，照 RASI (Rosacea Area and Severity Index，Wienholtz et al., JEADV 2023；和醫師整體評分相關 0.73) 合計：
 每區 (泛紅 E + 丘疹膿皰 P + 微血管 T，各 0–4，權重相同) × 面積係數 (0–6)，總分 = 0.4 兩頰 + 0.3 額頭 + 0.2 鼻子 + 0.1 下巴 (0–72)，
@@ -258,15 +259,17 @@ P 用 AI 痘痘數 (換算成半臉密度) 套 ACNE04 校正的 Hayashi 等級�
 
 新 − 舊 +0.05 (不顯著)：沒有變差。這份資料只評痘痘，混入泛紅會稀釋；泛紅本身沒有公開標註可以驗證。
 
-### 毛孔：扣除照片清晰度 — `skinlens/analysis/sharpness.py`、`scripts/calibrate_sharpness.py`
+### 毛孔：扣除照片清晰度 — `skinlens/analysis/sharpness.py`、`scripts/calibrate_full.py`
 
 臉寬 600 px 時毛孔只有 1–2 個像素，數到的顆數主要在量照片清晰度：同一張臉用比較清楚的相機拍，分數會變差。
-計分改用不設門檻的暗點訊號 (毛孔響應高於中位數部分的平均)，再扣掉清晰度：log(訊號) − β·log(清晰度)，β = 0.489 由 FFHQ 估計，之後族群校準。
+計分改用不設門檻的暗點訊號 (毛孔響應高於中位數部分的平均)，再扣掉清晰度：log(訊號) − β·log(清晰度)，β = 0.507 由 FFHQ 40,088 張估計，之後族群校準。
 
-| FFHQ 1,561 張 | 和清晰度 ρ | 成年人和年齡 ρ |
+| FFHQ 40,088 張 (年齡：成年人 9,128 張) | 和清晰度 ρ | 成年人和年齡 ρ |
 |---|---|---|
-| 原本：每 cm² 顆數 | 0.54 | 0.09 |
-| 暗點訊號扣除清晰度 | 0.05 | 0.22 |
+| 原本：每 cm² 顆數 | 0.55 | 0.24 |
+| 暗點訊號扣除清晰度 | 0.03 | 0.29 |
+
+(最早在 1,561 張、各年齡層 × 性別平均抽樣的小樣本上，顆數和年齡只有 0.09、校正後 0.22。)
 
 報告的量測值仍是每 cm² 顆數。也試了毛孔面積 % (和顆數差不多)；紋理做同樣的校正後和年齡、Kaggle 的相關都變低 (清晰度是用臉部細節算的，粗糙皮膚本身細節就多)，沒有採用。
 棕色斑試了色素總量、不均度、不同門檻面積、仿 mMASI 分區，都沒有比現在好 (`informations/tools/exp_btp.py`，不進 git)。
@@ -398,7 +401,6 @@ uv run --extra train python scripts/export_wrinkle_onnx.py --tag pretrain10k   #
 uv run python scripts/import_ffhq_wrinkle.py <images 資料夾> <manual_wrinkle_masks 資料夾>
 # Kaggle：https://www.kaggle.com/datasets/killa92/facial-skin-analysis-and-type-classification
 uv run python scripts/import_kaggle_skin.py <資料集資料夾>   # 例：datasets/skin_type_classification_dataset
-uv run python scripts/calibrate.py
 uv run python scripts/fit_chromophore.py
 # AI 皺紋分割 (模型檔約 98MB 不放 git；沒有時會自動退回傳統 Frangi 演算法)
 uv run python scripts/prepare_wrinkle_seg.py
@@ -409,6 +411,8 @@ uv run python scripts/prepare_acne.py
 uv run --extra train python scripts/train_acne_seg.py
 uv run --extra train python scripts/export_acne_onnx.py
 uv run python scripts/reextract_features.py --workers 16   # 特徵計算幾乎都是 CPU，多核心約快 10 倍 (1,195 張約 3 分鐘)
+# 族群校準 + 族群常模 (FFHQ images1024 放在 datasets/ffhq_images1024；RTX 5090 + 12 程序約 1.5 小時，系統記憶體約用 40 GB)
+SKINLENS_DEVICE=cuda uv run --extra train python scripts/calibrate_full.py --workers 12
 # 再到 /admin → 模型訓練
 ```
 

@@ -1,62 +1,18 @@
 {
- "created_at": "2026-12-01T01:20:47",
- "source": "FFHQ (FFHQ-Aging 抽樣)",
- "n": 1561,
- "rule": "log(量測值) − β·log(清晰度)，P65→50、P95→85",
+ "created_at": "2026-12-01T22:19:08",
+ "source": "FFHQ (和族群常模同一批)",
+ "n": 40088,
+ "rule": "log(量測值) − β·log(清晰度)，P65→50、P95→85 (只有毛孔用；texture 只記錄)",
  "calib": {
-  "texture": {
-   "beta": 0.4425,
-   "mid": -0.059,
-   "scale": 0.2643
-  },
   "pores": {
-   "beta": 0.4894,
-   "mid": 0.5863,
-   "scale": 0.2022
-  }
- },
- "summary": {
-  "texture": {
-   "beta": 0.4425,
-   "blur_rho_before": 0.658,
-   "blur_rho_after": 0.024,
-   "adult_age_rho_before": 0.322,
-   "adult_age_rho_after": 0.243,
-   "levels_pct": [
-    27.7,
-    25.2,
-    22.3,
-    17.1,
-    7.7
-   ],
-   "levels_pct_old": [
-    43.4,
-    26.5,
-    16.6,
-    9.9,
-    3.6
-   ]
+   "beta": 0.5074,
+   "mid": 0.5182,
+   "scale": 0.2232
   },
-  "pores": {
-   "beta": 0.4894,
-   "blur_rho_before": 0.541,
-   "blur_rho_after": 0.046,
-   "adult_age_rho_before": 0.091,
-   "adult_age_rho_after": 0.218,
-   "levels_pct": [
-    33.1,
-    21.6,
-    20.6,
-    16.1,
-    8.7
-   ],
-   "levels_pct_old": [
-    54.3,
-    18.7,
-    12.6,
-    9.1,
-    5.3
-   ]
+  "texture": {
+   "beta": 0.4614,
+   "mid": -0.1077,
+   "scale": 0.2636
   }
  }
 }

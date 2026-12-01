@@ -11,7 +11,7 @@ FFHQ 成年人 1,200 張 (informations/tools/exp_btp.py)：
 紋理沒有採用：校正後成年人和年齡的相關 0.32 → 0.24、Kaggle 0.42 → 0.35 都變低 (清晰度是用臉部細節算的，
 粗糙皮膚本身細節就多，校正會連真的紋理一起扣掉)；毛孔則是年齡相關 0.09 → 0.22 變高。
 報告顯示的量測值 (毛孔數 / cm²) 不變，只有 0–100 分用校正後的值。
-校準檔：models/sharpness_calib.json (scripts/calibrate_sharpness.py)；沒有校準檔時退回原本的族群校準。
+校準檔：models/sharpness_calib.json (scripts/calibrate_full.py，FFHQ 40,088 張)；沒有校準檔時退回原本的族群校準。
 """
 from __future__ import annotations
 import json
