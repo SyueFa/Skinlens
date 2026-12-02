@@ -347,8 +347,8 @@ button.row, label.row { cursor: pointer; }
 .face.l .fid-glyph { transform: translateX(-13px) skewY(-4deg); }
 .face.r .fid-glyph { transform: translateX(13px) skewY(4deg); }
 .cam.live .fid-glyph, .face.all .fid-glyph { opacity: 0; }
-.fid-ok { fill: none; stroke: var(--guide); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .6s .2s cubic-bezier(.3, .9, .3, 1); }
-.face.all .fid-ok { stroke-dashoffset: 0; }
+.fid-ok { fill: none; stroke: var(--guide); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 2; stroke-dashoffset: 1; opacity: 0; transition: stroke-dashoffset .6s .2s cubic-bezier(.3, .9, .3, 1); }
+.face.all .fid-ok { stroke-dashoffset: 0; opacity: 1; }
 .chip { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); padding: 8px 14px; border-radius: 999px; font-size: 0.8235rem; white-space: nowrap; color: #fff; background: rgba(255, 255, 255, .16); }
 .chip.warn { color: #ffd60a; }
 .shutter { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); min-width: 160px; z-index: 2; }
