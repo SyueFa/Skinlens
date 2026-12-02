@@ -13,13 +13,35 @@
       o.start(); o.stop(audio.currentTime + ms / 1000);
     } catch (e) {}
   }
+  // 手機瀏覽器 (尤其 iPhone) 規定第一次發出語音要在使用者點擊的當下，否則整段語音都會被擋：
+  // 按「開始」時先講一句聽不到的話解鎖，之後等相機權限再講的提示才會出聲
+  function voice() {
+    var vs = speechSynthesis.getVoices() || [], tw = null, zh = null;
+    vs.forEach(function (v) {
+      var l = (v.lang || "").replace("_", "-").toLowerCase();
+      if (!tw && (l === "zh-tw" || l === "cmn-hant-tw")) tw = v;
+      if (!zh && (l.indexOf("zh") === 0 || l.indexOf("cmn") === 0)) zh = v;
+    });
+    return tw || zh;           // 手機沒有台灣中文語音時用其他中文語音；都沒有就交給瀏覽器預設
+  }
+  function unlockVoice() {
+    try {
+      if (!window.speechSynthesis) return;
+      var u = new SpeechSynthesisUtterance("　");
+      u.volume = 0;
+      speechSynthesis.speak(u);
+    } catch (e) {}
+  }
   function say(text) {
     try {
       if (!window.speechSynthesis) return;
-      speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(text);
-      u.lang = "zh-TW"; u.rate = 1.05;
-      speechSynthesis.speak(u);
+      var busy = speechSynthesis.speaking || speechSynthesis.pending;
+      if (busy) speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text), v = voice();
+      u.lang = v ? v.lang : "zh-TW"; u.rate = 1.05;
+      if (v) u.voice = v;
+      // Android Chrome 在 cancel() 之後馬上 speak() 有時會沒聲音，隔一下再講
+      if (busy) setTimeout(function () { speechSynthesis.speak(u); }, 80); else speechSynthesis.speak(u);
     } catch (e) {}
   }
   function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
@@ -48,7 +70,18 @@
     return ui.mks("line", { class: "t-" + ARC(a), style: "--i:" + i, x1: (s * 86).toFixed(2), y1: (c * 86).toFixed(2), x2: (s * 97).toFixed(2), y2: (c * 97).toFixed(2) });
   }));
   var POSE_OK = { yaw: 10, pitch: 12 }, SIDE_MIN_YAW = 25, poseRaf = 0;
+  // 閉眼門檻：MediaPipe 兩眼閉眼程度都 ≥ 0.5 (FFHQ 3,000 張：睜眼 99% 在 0.48 以下，閉眼約 0.63~0.73)
+  var EYES_CLOSED = 0.5, CLOSED_MAX_YAW = 15;
+  // 做對了才倒數：姿勢維持 HOLD_MS 才開始；等超過 WAIT_MAX_MS 還沒做對就照時間拍 (不會卡住)
+  var HOLD_MS = 600, WAIT_MAX_MS = 15000, LOAD_MAX_MS = 8000, NAG_MS = 3500;
+  var pose = { state: "off", last: null };    // state：off 照時間倒數 / loading 載入中 / on 偵測中；last：最近一次判斷
   function judge(st, p) {
+    if (st.key === "eyesClosed") {
+      if (!p) return { ok: false, hint: "把臉放進圓框裡" };
+      if (p.blink == null) return { ok: true, hint: "✓ 位置 OK" };
+      if (Math.abs(p.yaw) > CLOSED_MAX_YAW) return { ok: false, hint: "臉轉回正面" };
+      return p.blink >= EYES_CLOSED ? { ok: true, hint: "✓ 已閉眼" } : { ok: false, hint: "請閉上眼睛" };
+    }
     if (st.key === "left" || st.key === "right") {
       if (!p) return { ok: false, hint: "轉回來一點，鏡頭看不到臉", fill: 0 };
       var y = st.key === "left" ? p.yaw : -p.yaw, dir = st.key === "left" ? "左" : "右";
@@ -59,6 +92,7 @@
     if (p.yaw > POSE_OK.yaw) return { ok: false, hint: "臉往右轉一點" };
     if (p.pitch < -POSE_OK.pitch) return { ok: false, hint: "手機舉高到眼睛的高度" };
     if (p.pitch > POSE_OK.pitch) return { ok: false, hint: "手機放低到眼睛的高度" };
+    if (p.blink != null && p.blink >= EYES_CLOSED) return { ok: false, hint: "張開眼睛看鏡頭" };
     return { ok: true, hint: "✓ 位置與角度 OK" };
   }
   function track(id, cur) {
@@ -75,10 +109,36 @@
       last = now;
       var st = cur(); if (!st) return;
       var r = judge(st, SL.pose.detect($("capVideo")));
+      pose.last = { key: st.key, ok: r.ok, hint: r.hint };
       chip.textContent = r.hint; chip.classList.toggle("warn", !r.ok);
       if (arcs[st.key]) arcs[st.key].forEach(function (t, i) { t.classList.toggle("on", i < Math.round(r.fill * arcs[st.key].length)); });
     })(0);
   }
+
+  // 等使用者做對這一步的姿勢 (維持 HOLD_MS)。沒有偵測 (照時間倒數) 時馬上回傳。
+  // 閉眼或轉頭時看不到畫面，所以姿勢不對超過 NAG_MS 就用語音提醒
+  function waitPose(st, id) {
+    return new Promise(function (done) {
+      var t0 = Date.now(), okSince = 0, nagAt = t0 + NAG_MS;
+      (function poll() {
+        if (id !== seq) return;
+        if (pose.state === "loading" && Date.now() - t0 < LOAD_MAX_MS) { ui.later(poll, 100); return; }
+        if (pose.state !== "on") { done("timer"); return; }
+        var r = pose.last && pose.last.key === st.key ? pose.last : null, now = Date.now();
+        if (r && r.ok) {
+          if (!okSince) okSince = now;
+          if (now - okSince >= HOLD_MS) { done("ok"); return; }
+        } else {
+          okSince = 0;
+          if (now - t0 > WAIT_MAX_MS) { done("timeout"); return; }
+          if (r && now >= nagAt) { say(r.hint.replace(/^✓\s*/, "")); nagAt = now + NAG_MS; }
+        }
+        ui.later(poll, 66);
+      })();
+    });
+  }
+  // 倒數中姿勢跑掉了嗎 (只在偵測中判斷；照時間倒數時一律當作沒跑掉)
+  function poseLost(st) { return pose.state === "on" && pose.last && pose.last.key === st.key && !pose.last.ok; }
 
   function faceState(st, done) {
     $("capFace").setAttribute("class", ["face", "run", st.f, "at-" + st.key].concat(done.map(function (k) { return "ok-" + k; })).filter(Boolean).join(" "));
@@ -186,6 +246,7 @@
   function start() {
     if (busy) return;
     beep(660, 1);   // 在按鈕事件當下啟動音效 (瀏覽器規定要有使用者操作，等相機權限之後再啟動 Safari 會擋)
+    unlockVoice();  // 語音也一樣要在按鈕事件當下解鎖
     busy = true; $("capStart").setAttribute("aria-disabled", "true");
     var id = ++seq;
     open(id).then(function () { if (id === seq) run(true, id); }, function () {
@@ -200,7 +261,12 @@
     var openFrames = [];
     var face = $("capFace"), cnt = $("capCount"), live = $("capLive"), dots = $("capDots").children, done = [], now = null;
     var shots = { source: "camera", mirror: true, frames: {} };
-    if (cam) SL.pose.load().then(function (ok) { if (ok && id === seq) track(id, function () { return now; }); });
+    pose.state = cam && SL.pose.enabled() ? "loading" : "off"; pose.last = null;
+    if (cam) SL.pose.load().then(function (ok) {
+      if (id !== seq) return;
+      pose.state = ok ? "on" : "off";
+      if (ok) track(id, function () { return now; });
+    });
     $("capStart").hidden = true;
     $("capVoice").textContent = "語音引導中 · 震動提示";
     function step(i) {
@@ -220,8 +286,9 @@
         face.classList.add("all");
         cnt.textContent = "✓"; $("capTitle").textContent = "拍攝完成"; $("capSub").textContent = "正在上傳照片";
         live.textContent = "拍攝完成，正在上傳照片";
-        beep(1320, 400); buzz(200); say("拍攝完成");
-        stop();
+        beep(1320, 400); buzz(200);
+        stop();               // stop() 會切掉正在講的語音，所以「拍攝完成」要在它之後講
+        say("拍攝完成");
         ui.later(function () { location.hash = "#analyzing"; }, 1200);
         return;
       }
@@ -235,14 +302,26 @@
       cnt.textContent = "";
       if (i === 0 && innerWidth < 900) document.querySelector(".cam").scrollIntoView({ behavior: ui.motionOK ? "smooth" : "auto", block: "start" });
       if (i === 0 && cam) startFrames(openFrames);
-      ui.later(function () {
-        if (id !== seq) return;
+      var waited = false;
+      function ready() {
+        cnt.textContent = "";
+        waitPose(st, id).then(function (how) {
+          if (id !== seq) return;
+          if (how === "ok" && st.key === "eyesClosed") say("好，保持閉眼");
+          else if (how === "timeout" && !waited) say("先照時間拍");
+          if (how === "timeout") waited = true;     // 等太久就照時間拍完這一步，不再檢查姿勢
+          countdown();
+        });
+      }
+      function countdown() {
         var n = 3;
         (function count() {
+          if (!waited && poseLost(st)) { say(pose.last.hint.replace(/^✓\s*/, "")); ready(); return; }
           cnt.textContent = n; cnt.classList.remove("pop"); void cnt.offsetWidth; cnt.classList.add("pop");
           beep(880, 120);
           ui.later(function () {
             if (id !== seq) return;
+            if (!waited && poseLost(st)) { say(pose.last.hint.replace(/^✓\s*/, "")); ready(); return; }
             n--;
             if (n > 0) count();
             else {
@@ -267,7 +346,8 @@
             }
           }, TICK);
         })();
-      }, i === 0 ? 300 : 1400);
+      }
+      ui.later(function () { if (id === seq) ready(); }, i === 0 ? 300 : 1400);
     }
     step(0);
   }

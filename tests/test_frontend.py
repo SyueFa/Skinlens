@@ -64,6 +64,22 @@ def test_frontend_served():
     assert c.get("/nope").status_code == 404
 
 
+@pytest.mark.skipif(not (FRONTEND / "js" / "vendor" / "mediapipe" / "vision_bundle.mjs").exists(),
+                    reason="沒有前端 MediaPipe (scripts/download_models.py)")
+def test_mediapipe_served():
+    """拍照引導的 MediaPipe：config.js 設定的路徑都拿得到，而且檔案類型正確 (.wasm 要 application/wasm 才能載入)。"""
+    c = app.test_client()
+    cfg = (FRONTEND / "js" / "config.js").read_text(encoding="utf-8")
+    paths = dict(re.findall(r'(lib|wasm|model): "([^"]+)"', cfg))
+    assert set(paths) == {"lib", "wasm", "model"}
+    want = {paths["lib"]: "javascript", paths["wasm"] + "/vision_wasm_internal.js": "javascript",
+            paths["wasm"] + "/vision_wasm_internal.wasm": "application/wasm", paths["model"]: ""}
+    for path, mime in want.items():
+        r = c.get("/" + path)
+        assert r.status_code == 200 and mime in r.content_type, (path, r.status_code, r.content_type)
+        r.close()
+
+
 def test_auth_flow():
     c = app.test_client()
     assert c.get("/api/auth/me").get_json().get("user") is None            # 沒登入：user 是 null (不是 401)

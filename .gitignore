@@ -28,3 +28,6 @@ datasets/*
 # 設計原型建置輸出
 design/web-prototype/dist/
 !design/web-prototype/src/js/data/
+
+# 前端拍照引導用的 MediaPipe (scripts/download_models.py 下載，約 19MB)
+design/web-prototype/src/js/vendor/
