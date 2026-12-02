@@ -24,7 +24,7 @@
 ```bash
 uv sync                                   # 建立 .venv 並安裝套件 (Python 3.12)
 cp .env.example .env                      # 修改 SECRET_KEY、管理員帳密
-uv run python scripts/download_models.py  # 下載 MediaPipe 臉部模型 (3.7MB)
+uv run python scripts/download_models.py  # 下載 MediaPipe 臉部模型 (3.7MB) 與前端拍照引導用的網頁版 (約 19MB，不進 git)
 uv run python app.py                      # → http://localhost:5000 (前端 + API 同一個網址)
 ```
 
@@ -89,7 +89,7 @@ skinlens/
 design/web-prototype/src/       前端 (index.html、css、js/views 各畫面、js/api/flask.js 接後端)
     js/views/capture.js        網頁拍照流程 (語音、嗶聲、震動提示、睜眼影格、閉眼連拍、側臉)
 scripts/
-  download_models.py           下載 MediaPipe 臉部模型 face_landmarker.task (新電腦安裝時要跑)
+  download_models.py           下載 MediaPipe 臉部模型 + 前端拍照引導的網頁版 MediaPipe (新電腦安裝時要跑)
   import_ffhq_wrinkle.py       匯入 FFHQ-Wrinkle 人工皺紋標註
   import_kaggle_skin.py        匯入 Kaggle 人工評分 (毛孔、紅色區、斑點、紋理)
   import_folder.py             批次匯入照片 + labels.csv
