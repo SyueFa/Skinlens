@@ -22,7 +22,7 @@
     SL.api.sendContact({ name: $("fName").value.trim(), email: mail.value.trim(), topic: $("fTopic").value, message: msg.value.trim() }).then(function (res) {
       ui.toast(res.delivered ? "已送出，我們會用 Email 回覆你" : "這是示範頁面，訊息不會寄出");
       form.reset();
-    }, function (err) { ui.toast(err.message || "沒有送出成功，請再試一次"); })
+    }, function (err) { if (err.status !== 401) ui.toast(err.message || "沒有送出成功，請再試一次"); })
       .then(function () { sending = false; btn.removeAttribute("aria-disabled"); btn.textContent = "送出"; });
   });
 

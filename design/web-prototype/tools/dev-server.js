@@ -1,12 +1,13 @@
 // 前端開發工具：在本機提供原型網頁與模擬 API（或用 PROXY 轉給 Flask）。不會部署，正式後端是 skinlens/ 的 Flask。
-const http = require("http"), fs = require("fs"), path = require("path");
+const http = require("http"), https = require("https"), fs = require("fs"), path = require("path");
 
 const ROOT = path.join(__dirname, "..", "src");
 const PORT = +process.env.PORT || 8080;
 const USE_API = process.env.API !== "0";
 const FAIL = process.env.FAIL || "";
 const PROXY = process.env.PROXY ? new URL(process.env.PROXY) : null;
-const PROXIED = /^\/(api\/|login|register|logout|account|static\/)/;
+const POSE = process.env.POSE_LIB ? "pose: { lib: " + JSON.stringify(process.env.POSE_LIB) + ", wasm: " + JSON.stringify(process.env.POSE_WASM || "") + ", model: " + JSON.stringify(process.env.POSE_MODEL || "") + " }" : null;
+const PROXIED = /^\/(api\/|login|register|logout|account|static\/|models\/)/;
 const KEYS = ["spots", "wrinkles", "texture", "pores", "brownSpots", "redAreas"];
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json" };
 
@@ -32,7 +33,7 @@ async function api(req, res, url) {
     if (!body.length) return send(res, 400, { code: "image_required", message: "需要一張照片才能分析" });
     const base = [52, 28, 22, 88, 9, 62].map(b => Math.max(0, Math.min(100, Math.round(b + (Math.random() - 0.5) * 16))));
     const a = {
-      id: "an_" + Date.now().toString(36), takenAt: new Date().toISOString(), source: /name="source"\r\n\r\ncamera/.test(body.toString("latin1")) ? "camera" : "photo",
+      id: "an_" + Date.now().toString(36), takenAt: new Date().toISOString(), source: /name="source"[^\r\n]*\r?\n\r?\ncamera/.test(body.toString("latin1")) ? "camera" : "photo",
       demo: true, overall: overall(base),
       indicators: Object.fromEntries(KEYS.map((k, i) => [k, { score: 100 - base[i], level: level(base[i]) }])),   // 分數越高越好
       lighting: { uneven: Math.random() < 0.4, brighterSide: "left", stops: 1.1 },
@@ -64,7 +65,8 @@ async function api(req, res, url) {
 }
 
 function proxy(req, res) {
-  const out = http.request({ host: PROXY.hostname, port: PROXY.port || 80, path: req.url, method: req.method,
+  const lib = PROXY.protocol === "https:" ? https : http;
+  const out = lib.request({ host: PROXY.hostname, port: PROXY.port || (lib === https ? 443 : 80), path: req.url, method: req.method,
     headers: { ...req.headers, host: PROXY.host } }, up => {
     const h = { ...up.headers };
     if (h.location) h.location = h.location.replace(PROXY.origin, "");
@@ -79,12 +81,14 @@ http.createServer((req, res) => {
   const url = new URL(req.url, "http://localhost");
   if (PROXY && PROXIED.test(url.pathname)) return proxy(req, res);
   if (url.pathname.startsWith("/api/")) return api(req, res, url).catch(e => send(res, 500, { code: "server_error", message: e.message }));
-  let file = path.join(ROOT, decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname));
-  if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
+  let rel;
+  try { rel = decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname); } catch (e) { res.writeHead(400); return res.end("Bad request"); }
+  const file = path.join(ROOT, rel);
+  if (file !== ROOT && !file.startsWith(ROOT + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404); return res.end("Not found"); }
     if (file.endsWith(path.join("js", "config.js"))) {
-      if (PROXY) data = Buffer.from(data.toString().replace('apiBase: ""', 'apiBase: "/api"'));
+      if (PROXY) data = Buffer.from(data.toString().replace('apiBase: ""', 'apiBase: "/api"').replace('pose: { lib: "", wasm: "", model: "" }', POSE || 'pose: { lib: "", wasm: "", model: "" }'));
       else if (USE_API) data = Buffer.from(data.toString().replace('apiBase: ""', 'apiBase: "/api"').replace('apiStyle: "flask"', 'apiStyle: "spec"'));
     }
     res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream" });

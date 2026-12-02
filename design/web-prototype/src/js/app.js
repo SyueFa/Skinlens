@@ -89,7 +89,7 @@
       SL.api.resetDemo().then(function () {
         SL.state.pick = [];
         SL.state.savedId = null; SL.state.savedRecordId = null;
-        $("saveBtn").textContent = "儲存到我的紀錄";
+        $("saveBtn").textContent = "存到我的紀錄";
         SL.views.history.invalidate();
         ui.toast("已重設範例資料");
       }, function (err) { ui.toast(err.message || "沒有重設成功，請再試一次"); });

@@ -3,5 +3,6 @@ SL.config = {
   apiBase: "",
   apiStyle: "flask",
   minAnalyzeMs: 5800,
-  storagePrefix: "skinlens."
+  storagePrefix: "skinlens.",
+  pose: { lib: "", wasm: "", model: "" }
 };

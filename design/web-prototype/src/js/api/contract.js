@@ -31,7 +31,12 @@ SL.contract = (function () {
     return o;
   }
 
-  function img(u) { return typeof u === "string" && (/^(data:image\/(png|jpeg|webp);base64,|\/(?!\/)|https:\/\/)/.test(u) || u.indexOf(location.origin + "/") === 0) ? u : null; }
+  function abs(x) { return x && typeof x.name === "string" && typeof x.value === "number" && Number.isFinite(x.value) ? { name: x.name, value: x.value, unit: typeof x.unit === "string" ? x.unit : "" } : null; }
+  function absAll(raw) { var o = {}; KEYS.forEach(function (k) { o[k] = abs(raw && raw[k]); }); return o; }
+
+  var API_ORIGIN = null;
+  try { if (/^https?:\/\//.test(SL.config.apiBase || "")) API_ORIGIN = new URL(SL.config.apiBase).origin + "/"; } catch (e) {}
+  function img(u) { return typeof u === "string" && (/^(data:image\/(png|jpeg|webp);base64,|\/(?!\/)|https:\/\/)/.test(u) || u.indexOf(location.origin + "/") === 0 || (API_ORIGIN && u.indexOf(API_ORIGIN) === 0)) ? u : null; }
 
   function analysis(raw) {
     if (!raw || typeof raw.id !== "string") fail("id");
@@ -39,7 +44,8 @@ SL.contract = (function () {
     KEYS.forEach(function (k) {
       var i = raw.indicators && raw.indicators[k];
       if (!i) fail("indicators." + k);
-      ind[k] = { score: num(i.score, k + ".score", 0, 100), level: num(i.level, k + ".level", 0, 4) };
+      ind[k] = { score: num(i.score, k + ".score", 0, 100), level: Number.isInteger(i.level) ? num(i.level, k + ".level", 0, 4) : fail(k + ".level"),
+        count: typeof i.count === "number" && i.count >= 0 ? i.count : null, countName: typeof i.countName === "string" ? i.countName : "", absolute: abs(i.absolute) };
     });
     var l = raw.lighting || {};
     return {
@@ -49,15 +55,16 @@ SL.contract = (function () {
       demo: !!raw.demo,
       overall: num(raw.overall, "overall", 0, 100),
       indicators: ind,
-      lighting: { uneven: !!l.uneven, brighterSide: l.brighterSide === "right" || l.brighterSide === "left" ? l.brighterSide : null, stops: Number(l.stops) || 0 },
-      regions: { spots: points(raw.regions && raw.regions.spots), redAreas: points(raw.regions && raw.regions.redAreas), pores: points(raw.regions && raw.regions.pores) },
+      lighting: { uneven: !!l.uneven, brighterSide: l.brighterSide === "right" || l.brighterSide === "left" ? l.brighterSide : null, stops: Number.isFinite(+l.stops) ? +l.stops : 0 },
+      regions: (function () { var o = {}; KEYS.forEach(function (k) { o[k] = points(raw.regions && raw.regions[k]); }); return o; })(),
       warnings: Array.isArray(raw.warnings) ? raw.warnings.filter(function (w) { return typeof w === "string"; }).slice(0, 8) : [],
       overlays: (function () { var o = {}; KEYS.forEach(function (k) { var u = img(raw.overlays && raw.overlays[k]); if (u) o[k] = u; }); return o; })(),
       photo: img(raw.photo),
       summary: typeof raw.summary === "string" ? raw.summary : "",
       advice: advice(raw.advice),
       priorities: Array.isArray(raw.priorities) ? raw.priorities.filter(function (p) { return p && KEYS.indexOf(p.key) > -1; }).slice(0, 3).map(function (p) { return { key: p.key, why: typeof p.why === "string" ? p.why : "" }; }) : null,
-      saved: !!raw.saved
+      saved: !!raw.saved,
+      canSave: raw.canSave !== false
     };
   }
 
@@ -72,7 +79,8 @@ SL.contract = (function () {
       note: typeof raw.note === "string" ? raw.note : "",
       unevenLight: !!raw.unevenLight,
       overall: num(raw.overall, "overall", 0, 100),
-      scores: scores
+      scores: scores,
+      absolute: absAll(raw.absolute)
     };
   }
 

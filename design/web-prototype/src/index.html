@@ -56,24 +56,30 @@
     <div class="page">
       <div class="cap">
         <div class="cap-msg">
-          <span class="sub" id="capStep">步驟 1 / 4</span>
+          <span class="sub" id="capStep">共 4 個步驟，約 20 秒</span>
           <div class="dots" id="capDots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-          <h1 class="ttl" id="capTitle">看著鏡頭</h1>
+          <h1 class="ttl" id="capTitle">準備拍攝</h1>
           <div class="count" id="capCount" aria-hidden="true"></div>
           <p class="vh" id="capLive" aria-live="polite"></p>
-          <p class="sub" id="capSub">把臉放進圓框，手機和眼睛同高</p>
+          <p class="sub" id="capSub">把臉放進圓框，手機和眼睛同高，準備好就按開始。</p>
           <span class="voice"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span id="capVoice">開始後會有語音和震動提示</span></span>
           <p class="sub" style="font-size: 0.7647rem;line-height: 1.0588rem">照片只用在這次分析。登入後按「存到我的紀錄」才會保存（含原圖，方便比較前後變化），沒按就不留下任何資料。</p>
           <div class="cap-actions">
             <a class="btn glass press" href="#home">取消</a>
             <button class="btn plain press" id="upBtn" type="button">改用相簿上傳</button>
-            <input type="file" id="upFile" accept="image/*" hidden>
+            <input type="file" id="upFile" accept="image/*,.heic,.heif" hidden>
           </div>
         </div>
         <div class="cam">
           <video id="capVideo" playsinline muted hidden></video>
-          <div class="face" id="capFace" role="img" aria-label="相機預覽：臉部在圓形引導框內"><i class="e"></i><i class="e"></i></div>
-          <div class="ring" id="capRing" aria-hidden="true"></div>
+          <div class="fid-mask" aria-hidden="true"></div>
+          <div class="face" id="capFace" role="img" aria-label="臉部引導框：把臉放進圓框內">
+            <svg class="fid" viewBox="-100 -100 200 200" aria-hidden="true">
+              <g id="capTicks"></g>
+              <g class="fid-glyph"><line class="fid-eye" x1="-21" y1="-24" x2="-21" y2="-10"/><line class="fid-eye" x1="21" y1="-24" x2="21" y2="-10"/><path d="M3 -20 V6 H-7"/><path d="M-23 22 Q0 38 23 22"/></g>
+              <path class="fid-ok" pathLength="1" d="M-30 2 L-9 23 L31 -21"/>
+            </svg>
+          </div>
           <div class="chip glass" id="capChip">✓ 位置與角度 OK</div>
           <button class="btn prominent glass press shutter" id="capStart" type="button">開始拍攝</button>
         </div>
@@ -118,7 +124,7 @@
           <div class="warn" id="repWarn"><b id="repWarnTitle">光線不太均勻</b><p id="repWarnText">畫面左側比另一側亮約 1.4 級，斑點與紅色區的分數可能偏低。面向窗戶重拍會更準。</p><a href="#capture">重新拍攝 →</a></div>
           <div class="box">
             <h2>問題在哪裡</h2>
-            <div class="seg" role="group" aria-label="選擇指標" id="mapSeg"><span class="thumb" aria-hidden="true"></span><button aria-pressed="false" data-k="none">原圖</button><button aria-pressed="true" data-k="spot">斑點</button><button aria-pressed="false" data-k="red">紅色區</button><button aria-pressed="false" data-k="pore">毛孔</button></div>
+            <div class="seg" role="group" aria-label="選擇指標" id="mapSeg"><span class="thumb" aria-hidden="true"></span><button type="button" aria-pressed="false" data-k="none">原圖</button><button type="button" aria-pressed="true" data-k="spots">斑點</button><button type="button" aria-pressed="false" data-k="wrinkles">皺紋</button><button type="button" aria-pressed="false" data-k="texture">紋理</button><button type="button" aria-pressed="false" data-k="pores">毛孔</button><button type="button" aria-pressed="false" data-k="brownSpots">棕色斑</button><button type="button" aria-pressed="false" data-k="redAreas">紅色區</button></div>
             <div class="map" id="map" role="img" aria-label="臉部示意圖"><div class="skin"></div></div>
             <p class="sub" id="mapNote"></p>
           </div>
@@ -132,7 +138,7 @@
             <div class="row" style="padding-inline:0"><span class="grow">紫質<small>毛孔內痤瘡桿菌的代謝物</small></span><span class="sub">未量測</span></div>
           </div>
           <div class="stack" style="gap:12px">
-            <button class="btn prominent glass press block" id="saveBtn">儲存到我的紀錄</button>
+            <button class="btn prominent glass press block" id="saveBtn" type="button">存到我的紀錄</button>
             <a class="btn glass press block" href="#capture">再分析一張</a>
           </div>
         </div>
@@ -157,8 +163,8 @@
           <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px"><h2 style="margin:0;font:600 1.1765rem/1.4706rem var(--font-display)" id="recCount">全部紀錄（4）</h2><span class="rec-tools"><span class="sub" style="font-size: 0.7647rem" id="recHint">點紀錄看詳細，勾 2 筆來比較</span><button class="txt-btn" id="editBtn" type="button" aria-pressed="false">編輯</button></span></div>
           <p class="sub" id="recStatus" role="status" hidden></p>
           <div class="row-list" id="recs"></div>
-          <div class="box empty" id="recEmpty" hidden><h2>還沒有紀錄</h2><p class="sub">完成一次分析後，在報告頁按「儲存到我的紀錄」，就能在這裡追蹤變化。</p><a class="btn prominent glass press" href="#capture">開始分析</a></div>
-          <div class="cmp"><button class="btn prominent glass press" id="cmpBtn" aria-disabled="false"><span id="cmpText"></span><span>比較 →</span></button></div>
+          <div class="box empty" id="recEmpty" hidden><h2>還沒有紀錄</h2><p class="sub">完成一次分析後，在報告頁按「存到我的紀錄」，就能在這裡追蹤變化。</p><a class="btn prominent glass press" href="#capture">開始分析</a></div>
+          <div class="cmp"><button class="btn prominent glass press" id="cmpBtn" type="button" aria-disabled="false"><span id="cmpText"></span><span>比較 →</span></button></div>
         </div>
       </div>
     </div>
@@ -170,9 +176,10 @@
       <div class="grid2">
         <div class="stack stagger">
           <div class="box acc">
-            <div class="grp" style="border-color:var(--l0)"><b>和 VISIA 差不多</b><span class="names">斑點 · 皺紋</span><small>VISIA 也用一般白光；皺紋用 AI 描出每一條</small></div>
-            <div class="grp" style="border-color:var(--l2)"><b>做得到，但比較不準</b><span class="names">紋理 · 毛孔 · 棕色斑 · 紅色區</span><small>沒有偏振片會殘留油光；毛孔、紋理受照片解析度限制</small></div>
-            <div class="grp" style="border-color:var(--l4)"><b>手機做不到</b><span class="names">紫外線色斑 · 紫質</span><small>需要 UV 燈；可用 365nm 手電筒的配件模式</small></div>
+            <div class="grp" style="border-color:var(--l0)"><b>已驗證</b><span class="names">皺紋 · 紅色區</span><small>和公開資料集的專家標註比對過：皺紋分數相關 0.87；痘痘數和專家相關 0.88</small></div>
+            <div class="grp" style="border-color:var(--l2)"><b>準確度中等</b><span class="names">斑點</span><small>痘疤、痘印找得到，密集的雀斑容易漏抓</small></div>
+            <div class="grp" style="border-color:var(--l3)"><b>僅供參考</b><span class="names">紋理 · 毛孔 · 棕色斑</span><small>沒有公開的人工答案可驗證，或受油光、照片清晰度影響；請看同一支手機的變化趨勢</small></div>
+            <div class="grp" style="border-color:var(--l4)"><b>手機做不到</b><span class="names">紫外線色斑 · 紫質</span><small>需要 365nm UV 燈；可用手電筒的配件模式</small></div>
           </div>
         </div>
         <div class="row-list kn" id="kList"></div>
@@ -203,7 +210,7 @@
     <div class="page">
       <div class="box auth">
         <h1 class="ttl" id="authTitle">登入 SkinLens</h1>
-        <p class="sub" id="authLead">登入後，分析結果會存到「我的紀錄」，就能追蹤變化。</p>
+        <p class="sub" id="authLead">登入後，分析完按「存到我的紀錄」就能保存結果、追蹤變化；沒按就不留下任何資料。</p>
         <div class="seg" id="authSeg" role="group" aria-label="登入或註冊"><span class="thumb" aria-hidden="true"></span><button type="button" aria-pressed="true" data-k="login">登入</button><button type="button" aria-pressed="false" data-k="register">註冊</button></div>
         <form class="form" id="authForm" novalidate>
           <div class="fld" id="fldName" hidden><label for="aName">顯示名稱</label><input id="aName" autocomplete="nickname" maxlength="30" placeholder="你的稱呼"></div>
@@ -242,7 +249,7 @@
           </div>
           <div class="box">
             <h2>登出</h2>
-            <p class="sub" style="margin-bottom:12px">登出後，分析結果不會存到紀錄。</p>
+            <p class="sub" style="margin-bottom:12px">登出後，分析結果就不能存到紀錄。</p>
             <button class="btn glass press" id="logoutBtn" type="button">登出</button>
           </div>
           <div class="box" id="accDataBox">
@@ -305,6 +312,7 @@
 <script src="js/ui/dom.js"></script>
 <script src="js/ui/visuals.js"></script>
 <script src="js/ui/dialogs.js"></script>
+<script src="js/ui/facepose.js"></script>
 <script src="js/views/capture.js"></script>
 <script src="js/views/analyzing.js"></script>
 <script src="js/views/advice.js"></script>

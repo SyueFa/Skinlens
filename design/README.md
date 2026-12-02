@@ -32,6 +32,9 @@ Flask 提供 `js/config.js` 時會把 `apiBase` 改成 `/api` (原始檔保持�
 | 報告 | 同上的回應 | 指標分數用後端的 `score`（0–100，越高越好，前端不換算），`level` 直接沿用；`quality.warnings` 顯示為拍攝品質提醒；各指標的 `overlay` 顯示在「問題在哪裡」 |
 | 儲存 | `POST /api/history`（`token` = 分析回傳的 `save_token`、`file` = 當初那張照片） | 分析時後端不存任何東西；會員按「儲存到我的紀錄」才存（含原圖）。未登入：按鈕導向登入頁 |
 | 我的紀錄 | `GET /api/history` | `scores` 是 0–100 分（越高越好），直接用；`device` (沒有時用 `source`)、`lighting`、`uneven_light` 組成說明文字。UV 光源的紀錄沒有 6 項指標，略過不顯示 |
+| 病灶數、量測值 | 同上的回應；`GET /api/history` 的 `absolute` | 每個指標列的第二行顯示 `count_name` + `count` 與 `absolute`（名稱、數值、單位），照 `docs/規則.md` §2「報告上的數字」；紀錄列表沒有病灶數，只顯示量測值 |
+| 問題在哪裡 | 同上的回應 | 原圖加 6 項指標的 `overlay`，選項和右側指標清單相同 |
+| 拍照引導 | `/static/js/facepose.js`、`/static/vendor/mediapipe/`、`/models/face_landmarker.task` | 接 Flask 時載入 Flask 網站同一套 MediaPipe 臉部偵測，依實際角度提示並點亮 Face ID 式刻度（門檻同 `skinlens/static/js/capture.js`：正面 yaw ±10°、pitch ±12°，側臉至少 25°）；示範模式沒有模型，刻度依步驟點亮 |
 | 保養建議 | 同上的回應 | 每個指標的 `advice`、`personal`、`doctor`，以及 `priorities`（優先改善與原因）直接顯示；紀錄詳細只有分數，依分數對應的等級顯示和 `skinlens/analysis/knowledge.py` 相同的建議文字 |
 | 刪除 | `DELETE /api/history/<aid>` | 不變 |
 | 聯絡表單 | `POST /api/contact` (JSON `{name, email, topic, message}`) | 存到 `contacts` 集合，回 `201 {ok, delivered: true}`；管理員用 `GET /api/admin/contacts` 讀 |

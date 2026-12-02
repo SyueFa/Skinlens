@@ -4,7 +4,17 @@ SL.apiMock = function () {
   var P = SL.config.storagePrefix, STORE = P + "records.v3", HIDE = P + "hidden.v1", LEGACY = P + "records.v1", SEV = P + "records.v2";
   var KEYS = SL.contract.KEYS;
   var SPAN = [[30, 70], [15, 45], [12, 40], [70, 96], [4, 26], [38, 76]], BASE = [52, 28, 22, 88, 9, 62];
-  var MAP = { spots: [[36, 32], [58, 24], [70, 44], [40, 58], [66, 62], [52, 72]], redAreas: [[28, 54], [74, 52], [50, 40]], pores: [[50, 54], [45, 60], [55, 60], [36, 50], [64, 50]] };
+  var MAP = { spots: [[36, 32], [58, 24], [70, 44], [40, 58], [66, 62], [52, 72]], wrinkles: [[30, 40], [70, 40], [50, 22], [38, 70], [62, 70]], texture: [[30, 58], [70, 58], [34, 64], [66, 64]],
+    pores: [[50, 54], [45, 60], [55, 60], [36, 50], [64, 50]], brownSpots: [[32, 48], [68, 46], [44, 28], [60, 30]], redAreas: [[28, 54], [74, 52], [50, 40]] };
+  var ABS = [["斑點面積", "%", .08], ["皺紋總長度", "mm", 3], ["粗糙度", "%", .1], ["毛孔密度", "個/cm²", .6], ["色斑面積", "%", .12], ["紅色區面積", "%", .1]];
+  var CNT = [["斑點", .2], ["皺紋", .3], null, ["毛孔", 4], ["色斑", .17], ["發炎紅點", .12]];
+  function absOf(v) { var o = {}; KEYS.forEach(function (k, i) { o[k] = { name: ABS[i][0], value: Math.round(v[i] * ABS[i][2] * 10) / 10, unit: ABS[i][1] }; }); return o; }
+  function ind(v) {
+    var o = {}, a = absOf(v);
+    KEYS.forEach(function (k, i) { o[k] = { score: 100 - v[i], level: lvOf(v[i]), count: CNT[i] ? Math.round(v[i] * CNT[i][1]) : null, countName: CNT[i] ? CNT[i][0] : "", absolute: a[k] }; });
+    return o;
+  }
+  function regionsOf(v) { var o = {}; KEYS.forEach(function (k, i) { o[k] = MAP[k].slice(0, Math.max(1, Math.min(MAP[k].length, Math.round(v[i] / 15)))); }); return o; }
   var SEED = [
     { id: "s4", takenAt: "2026-11-29T21:30:00+08:00", source: "camera", note: "前鏡頭 · 自然光", unevenLight: false, v: [52, 28, 22, 88, 9, 62] },
     { id: "s3", takenAt: "2026-11-15T09:12:00+08:00", source: "camera", note: "前鏡頭 · 自然光", unevenLight: false, v: [55, 30, 24, 86, 10, 58] },
@@ -14,8 +24,9 @@ SL.apiMock = function () {
   var analyses = {};
 
   function wait(v, ms) { return new Promise(function (r) { setTimeout(function () { r(v); }, ms || 250); }); }
-  function read(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
-  function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  var mem = {};
+  function read(k, d) { if (k in mem) return mem[k]; try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
+  function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); delete mem[k]; return true; } catch (e) { mem[k] = v; return false; } }
   function lvOf(x) { return x < 20 ? 0 : x < 40 ? 1 : x < 60 ? 2 : x < 80 ? 3 : 4; }
   function overallOf(v) { return Math.round(100 - v.reduce(function (a, b) { return a + b; }, 0) / v.length * .83); }
   function clampV(i, x) { return Math.round(Math.max(SPAN[i][0], Math.min(SPAN[i][1], x))); }
@@ -23,7 +34,7 @@ SL.apiMock = function () {
   // v 是「明顯程度」(越高越明顯，決定等級)；對外的分數和後端一樣是越高越好 = 100 − v
   function toScores(v) { var o = {}; KEYS.forEach(function (k, i) { o[k] = 100 - v[i]; }); return o; }
 
-  function seedRecord(r) { return { id: r.id, takenAt: r.takenAt, source: r.source, note: r.note, unevenLight: r.unevenLight, overall: overallOf(r.v), scores: toScores(r.v) }; }
+  function seedRecord(r) { return { id: r.id, takenAt: r.takenAt, source: r.source, note: r.note, unevenLight: r.unevenLight, overall: overallOf(r.v), scores: toScores(r.v), absolute: absOf(r.v) }; }
 
   function migrate() {
     var sev = read(SEV, null);
@@ -50,13 +61,8 @@ SL.apiMock = function () {
   migrate();
 
   function build(v, source, light) {
-    var id = "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ind = {};
-    KEYS.forEach(function (k, i) { ind[k] = { score: 100 - v[i], level: lvOf(v[i]) }; });
-    var n = { spots: Math.max(1, Math.min(6, Math.round(v[0] / 9))), redAreas: Math.max(1, Math.min(3, Math.round(v[5] / 20))), pores: Math.max(1, Math.min(5, Math.round(v[3] / 18))) };
-    var raw = {
-      id: id, takenAt: new Date().toISOString(), source: source, demo: true, overall: overallOf(v), indicators: ind, lighting: light,
-      regions: { spots: MAP.spots.slice(0, n.spots), redAreas: MAP.redAreas.slice(0, n.redAreas), pores: MAP.pores.slice(0, n.pores) }
-    };
+    var id = "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    var raw = { id: id, takenAt: new Date().toISOString(), source: source, demo: true, overall: overallOf(v), indicators: ind(v), lighting: light, regions: regionsOf(v) };
     analyses[id] = raw;
     return raw;
   }
@@ -100,11 +106,11 @@ SL.apiMock = function () {
   var allRecords = all;   // 帳號區塊裡的 all() 是帳號清單，刪除資料時要用這個
 
   return {
-    capabilities: { demo: true, resetDemo: true, sample: true, accounts: true },
+    capabilities: { demo: true, resetDemo: true, sample: true, contact: true, autoSave: false, accounts: true },
 
     sample: function () {
       return { id: "sample", takenAt: "2026-11-29T21:30:00+08:00", source: "camera", demo: true, overall: overallOf(BASE),
-        indicators: toScoresLv(BASE), lighting: { uneven: true, brighterSide: "left", stops: 1.4 }, regions: { spots: MAP.spots, redAreas: MAP.redAreas, pores: MAP.pores } };
+        indicators: ind(BASE), lighting: { uneven: true, brighterSide: "left", stops: 1.4 }, regions: MAP };
     },
 
     analyze: function (input) {
@@ -116,8 +122,8 @@ SL.apiMock = function () {
     saveRecord: function (analysisId) {
       var a = analyses[analysisId];
       if (!a) return Promise.reject(new Error("找不到這次的分析結果，請重新分析"));
-      var scores = {}; KEYS.forEach(function (k) { scores[k] = a.indicators[k].score; });
-      var rec = { id: "u" + Date.now(), takenAt: a.takenAt, source: a.source, note: (a.source === "photo" ? "相簿照片" : "前鏡頭 · 自然光") + (a.lighting.uneven ? " · 光線不均" : ""), unevenLight: a.lighting.uneven, overall: a.overall, scores: scores };
+      var scores = {}, absolute = {}; KEYS.forEach(function (k) { scores[k] = a.indicators[k].score; absolute[k] = a.indicators[k].absolute || null; });
+      var rec = { id: "u" + Date.now(), takenAt: a.takenAt, source: a.source, note: (a.source === "photo" ? "相簿照片" : "前鏡頭 · 自然光") + (a.lighting.uneven ? " · 光線不均" : ""), unevenLight: a.lighting.uneven, overall: a.overall, scores: scores, absolute: absolute };
       var mine = read(STORE, []); mine.unshift(rec);
       var persisted = write(STORE, mine);
       return wait({ record: rec, persisted: persisted });
@@ -156,9 +162,12 @@ SL.apiMock = function () {
         return new Promise(function (resolve, reject) {
           var url = URL.createObjectURL(file), img = new Image();
           img.onload = function () {
-            var s = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement("canvas"); c.width = c.height = 256;
-            c.getContext("2d").drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, 256, 256);
-            URL.revokeObjectURL(url); resolve(c.toDataURL("image/jpeg", .88));
+            try {
+              var s = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement("canvas"); c.width = c.height = 256;
+              c.getContext("2d").drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, 256, 256);
+              resolve(c.toDataURL("image/jpeg", .88));
+            } catch (e) { reject(new Error("讀不到這張照片，請改用 JPG 或 PNG")); }
+            URL.revokeObjectURL(url);
           };
           img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("讀不到這張照片，請改用 JPG 或 PNG")); };
           img.src = url;
@@ -189,7 +198,10 @@ SL.apiMock = function () {
           return need().then(function (u) {
             if ("name" in d) { var n = (d.name || "").trim(); if (n.length < 1 || n.length > 30) throw new Error("名稱請填 1~30 個字"); u.name = n; }
             if ("age" in d || "gender" in d || "skin_type" in d) {
-              var p = {};
+              var p = Object.assign({}, u.profile);
+              if ("age" in d) delete p.age;
+              if ("gender" in d) delete p.gender;
+              if ("skin_type" in d) delete p.skin_type;
               if (d.age !== "" && d.age != null) { var a = parseInt(d.age, 10); if (!(a >= 10 && a <= 99)) throw new Error("年齡請填 10~99"); p.age = a; }
               if (["F", "M", "other"].indexOf(d.gender) > -1) p.gender = d.gender;
               if (["oily", "dry", "combination", "normal", "sensitive"].indexOf(d.skin_type) > -1) p.skin_type = d.skin_type;
@@ -222,5 +234,4 @@ SL.apiMock = function () {
     })()
   };
 
-  function toScoresLv(v) { var o = {}; KEYS.forEach(function (k, i) { o[k] = { score: 100 - v[i], level: lvOf(v[i]) }; }); return o; }
 };

@@ -9,7 +9,8 @@
 | 看畫面（資料用瀏覽器內的模擬後端） | 直接開 `src/index.html` |
 | 走一遍真實的 HTTP 流程 | `node tools/dev-server.js`，再開 http://localhost:8080 |
 | 模擬後端出錯 | `FAIL=analyses node tools/dev-server.js`（`records`、`contact` 也可以） |
-| 產生部署檔 | `python3 build.py`，或 `python3 build.py https://api.example.com/v1` 直接寫入 API 位址 |
+| 產生部署檔 | `python3 build.py`，或 `python3 build.py https://api.example.com/v1` 直接寫入 API 位址（同時改用 `docs/API.md` 的端點，`apiStyle: "spec"`） |
+| 接本機 Flask | `PROXY=http://localhost:5000 node tools/dev-server.js`；要測臉部角度引導時，用 `POSE_LIB`、`POSE_WASM`、`POSE_MODEL` 指定 MediaPipe 程式與模型的網址（伺服器要能提供這些檔案） |
 
 `build.py` 會產生：
 
@@ -20,7 +21,7 @@
 ## 接後端只要三步
 
 1. 照 [`docs/API.md`](docs/API.md) 實作 5 個端點。`tools/dev-server.js` 是可以直接對照的參考實作。
-2. 把 `src/js/config.js` 的 `apiBase` 改成 API 位址，或在建置時傳入。
+2. 把 `src/js/config.js` 的 `apiBase` 改成 API 位址並把 `apiStyle` 改成 `"spec"`，或在建置時傳入（`build.py` 會一起改）。
 3. 用 `node tools/dev-server.js` 的流程對照測試；錯誤訊息請照 API.md 的規定寫成使用者看得懂的句子。
 
 畫面程式完全不需要修改。
@@ -43,7 +44,7 @@ src/
     ui/dom.js              共用工具：建立元素、提示訊息、分段控制、日期格式、計時器；以及共用狀態 SL.state
     ui/dialogs.js          比較面板、確認對話框、焦點限制
     ui/visuals.js          純視覺：流動背景、WebGL 玻璃大字、Chrome 折射。和資料無關，可以整個拿掉
-    views/capture.js       拍照引導、相簿上傳
+    views/capture.js       拍照引導（Face ID 式刻度；接 Flask 時用 MediaPipe 偵測臉部角度）、相簿上傳
     views/analyzing.js     分析進度、呼叫 api.analyze、錯誤與重試
     views/report.js        報告渲染、問題位置、儲存紀錄
     views/history.js       紀錄列表、比較、趨勢圖、編輯刪除、載入與錯誤狀態
@@ -90,8 +91,6 @@ build.py                   產生 dist/
 
 | 項目 | 現況 | 需要做的事 |
 |---|---|---|
-| 相機實拍 | 已用 `getUserMedia` 開前鏡頭，四個步驟各截一張未鏡像的 JPEG：正臉送 `image`，其餘送 `frame_eyesClosed` / `frame_left` / `frame_right`；拒絕權限時 http 模式改請使用者用相簿上傳 | 後端決定是否使用另外 3 張；不用的話直接忽略欄位 |
-| 登入與帳號 | 目前假設用 Cookie Session | 決定登入方式；未登入時 `GET /records` 應回 401，前端要加上導向登入頁 |
-| 紀錄分頁 | 一次取回全部紀錄 | 紀錄很多時加上分頁或時間範圍 |
+| 紀錄分頁 | 一次取回紀錄（後端回傳最新 200 筆） | 紀錄很多時加上分頁或時間範圍 |
 | 照片前處理 | 原圖直接上傳 | 上傳前在前端縮圖並轉成 JPEG，可以減少流量，也能處理 HEIC |
 | 多語系 | 文案集中在 `data/content.js` 和 `index.html` | 若要支援其他語言，先把 `index.html` 裡的文字也移到 content |
