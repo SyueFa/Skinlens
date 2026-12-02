@@ -334,7 +334,8 @@ button.row, label.row { cursor: pointer; }
 .face { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 .fid { width: var(--fid); overflow: visible; }
 .fid-mask { position: absolute; inset: 0; opacity: 0; transition: opacity .5s; background: radial-gradient(circle at 50% 50%, transparent calc(var(--fid) * .42), rgba(0, 0, 0, .62) calc(var(--fid) * .42 + 1px)); }
-.cam.live .fid-mask { opacity: 1; }
+/* 相機開啟後不顯示刻度環和外圍遮罩：手機上刻度環會疊在臉的正中間擋住臉；姿勢提示改看上方標籤、步驟進度與語音 */
+.cam.live .fid-mask, .cam.live .fid { opacity: 0; }
 #capTicks line { stroke: rgba(255, 255, 255, .3); stroke-width: 3.2; stroke-linecap: round; transition: stroke .35s; }
 .face:not(.run) #capTicks line { animation: fidwave 2.6s ease-in-out infinite; animation-delay: calc(var(--i) * 36ms); }
 @keyframes fidwave { 0%, 100% { stroke: rgba(255, 255, 255, .22); } 50% { stroke: rgba(255, 255, 255, .7); } }
