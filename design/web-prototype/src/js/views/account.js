@@ -25,10 +25,11 @@
     S.user = SL.contract.user(raw);
     if ((S.user && S.user.id) !== prev) {
       S.savedId = null; S.savedRecordId = null; S.pick = [];
-      if (prev) { S.analysis = null; S.photo = null; }
+      if (prev) { if (S.photo && S.photo.url) URL.revokeObjectURL(S.photo.url); S.analysis = null; S.photo = null; if (SL.api.reset) SL.api.reset(); }
       SL.views.history.invalidate();
     }
     sync();
+    if (SL.views.report.sync) SL.views.report.sync();
     return S.user;
   }
 
@@ -72,6 +73,7 @@
 
   function fillAccount() {
     var u = S.user;
+    if (!u) return;
     $("accIdBox").hidden = $("accPwBox").hidden = !u.editable;
     $("accLimited").hidden = u.editable;
     $("accMail2").textContent = u.email;
@@ -133,7 +135,7 @@
     var btn = this;
     if (busy(btn)) return;
     lock(btn, true, "登出中…");
-    auth.logout().then(function () { setUser(null); ui.toast("已登出"); location.hash = "#home"; }, function (x) { ui.toast(x.message || "沒有登出成功，請再試一次"); })
+    auth.logout().then(function () { setUser(null); ui.toast("已登出"); location.hash = "#home"; }, function (x) { if (x.status === 401) { setUser(null); location.hash = "#home"; } else ui.toast(x.message || "沒有登出成功，請再試一次"); })
       .then(function () { lock(btn, false); });
   });
 
@@ -150,7 +152,7 @@
         setUser(r.user);
         fillAccount();
         ui.toast(r.deleted ? "已刪除 " + r.deleted + " 筆紀錄與照片" : "已刪除你的資料");
-      }, function (x) { ui.toast(x.message || "沒有刪除成功，請再試一次"); })
+      }, function (x) { if (x.status !== 401) ui.toast(x.message || "沒有刪除成功，請再試一次"); })
         .then(function () { lock(btn, false); });
     });
   });
@@ -174,7 +176,7 @@
     enter: function () {
       if (S.user) { location.replace("#account"); return; }
       $("authDemo").hidden = !SL.api.capabilities.demo;
-      $("authLead").textContent = S.after ? "登入後再分析一次，結果就會存到「我的紀錄」。" : "登入後，分析結果會存到「我的紀錄」，就能追蹤變化。";
+      $("authLead").textContent = S.after === "#capture" ? "登入後再分析一次，分析完按「存到我的紀錄」就能保存結果。" : "登入後，分析完按「存到我的紀錄」就能保存結果、追蹤變化；沒按就不留下任何資料。";
       setMode(mode);
       requestAnimationFrame(placeSeg);
     }

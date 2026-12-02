@@ -40,11 +40,11 @@ SL.apiFlask = function (base) {
   function abs(u) { return typeof u === "string" && origin && u.charAt(0) === "/" && u.charAt(1) !== "/" ? origin + u : u; }
   function user(j) { var u = j && j.user; if (u && "avatar" in u) u.avatar = abs(u.avatar); return u; }
 
-  function toAnalysis(r, source, original) {
+  function toAnalysis(r, source) {
     var q = r.quality || {}, warnings = Array.isArray(q.warnings) ? q.warnings : [], ind = {}, overlays = {}, advice = {};
     (r.indicators || []).forEach(function (i) {
       var k = KEYMAP[i.key]; if (!k) return;
-      ind[k] = { score: i.score, level: i.level };          // 後端算好的 0–100 分，越高越好
+      ind[k] = { score: i.score, level: i.level, count: i.count, countName: i.count_name, absolute: i.absolute };          // 後端算好的 0–100 分，越高越好
       if (i.overlay) overlays[k] = abs(i.overlay);
       advice[k] = { tips: i.advice, personal: i.personal, doctor: i.doctor };
     });
@@ -65,10 +65,9 @@ SL.apiFlask = function (base) {
       summary: r.summary || "",
       advice: advice,
       priorities: Array.isArray(r.priorities) ? r.priorities.map(function (p) { return { key: KEYMAP[p.key], why: p.why }; }).filter(function (p) { return p.key; }) : null,
-      saved: !!r.saved_to_history
+      saved: !!r.saved_to_history,
+      canSave: !!(r.can_save && r.save_token)
     };
-    cache[id] = a;
-    if (r.can_save && r.save_token) pending[id] = { token: r.save_token, file: original };
     return a;
   }
 
@@ -82,12 +81,13 @@ SL.apiFlask = function (base) {
       note: [h.device || SOURCE[h.source] || "未記錄裝置", LIGHTING[h.lighting] || h.lighting, h.uneven_light ? "光線不均" : ""].filter(Boolean).join(" · "),
       unevenLight: !!h.uneven_light,
       overall: h.overall_score,
-      scores: scores
+      scores: scores,
+      absolute: (function () { var o = {}; Object.keys(KEYMAP).forEach(function (k) { o[KEYMAP[k]] = h.absolute && h.absolute[k]; }); return o; })()
     };
   }
 
   return Object.assign(api, {
-    // autoSave: false → 報告頁顯示「儲存到我的紀錄」，按了才存 (會員才能存；存了會保留原圖)
+    // autoSave: false → 報告頁顯示「存到我的紀錄」，按了才存 (會員才能存；存了會保留原圖)
     capabilities: { demo: false, resetDemo: false, sample: false, contact: true, autoSave: false, accounts: true },
 
     analyze: function (input) {
@@ -97,7 +97,7 @@ SL.apiFlask = function (base) {
       if (fr.eyesClosed) {
         f.append("file", fr.eyesClosed);
         (fr.bursts || []).forEach(function (b) { f.append("bursts", b); });
-        var open = fr.open && fr.open.length ? fr.open : [input.file];
+        var open = fr.open && fr.open.length ? fr.open : input.file !== fr.eyesClosed ? [input.file] : [];
         open.forEach(function (b) { f.append("frames", b); });
       } else f.append("file", input.file);
       if (fr.left) f.append("sides", fr.left);
@@ -110,7 +110,23 @@ SL.apiFlask = function (base) {
       f.append("lighting", "standard");
       f.append("source", input.source === "camera" ? "camera" : "photo");
       if (input.source === "camera" && deviceLabel()) f.append("device", deviceLabel());   // 相簿照片由後端讀 EXIF
-      return req("POST", "/analyze", f).then(function (r) { return toAnalysis(r, input.source, original); });
+      return req("POST", "/analyze", f).then(function (r) {
+        var a = toAnalysis(r, input.source);
+        cache = {}; pending = {};
+        cache[a.id] = a;
+        if (a.canSave) pending[a.id] = { token: r.save_token, file: original };
+        return a;
+      });
+    },
+
+    reset: function () { cache = {}; pending = {}; },
+
+    getRecord: function (id) {
+      return req("GET", "/history/" + encodeURIComponent(id)).then(function (r) {
+        var a = toAnalysis(r, r.source === "photo" ? "photo" : "camera");
+        a.id = r.id || id; a.canSave = false; a.takenAt = r.created_at || a.takenAt;
+        return a;
+      });
     },
 
     listRecords: function () {
@@ -126,12 +142,13 @@ SL.apiFlask = function (base) {
       if (!a || !p) return Promise.reject(ApiError(400, "要先登入再分析，才能存到我的紀錄"));
       var f = new FormData();
       f.append("token", p.token);
-      f.append("file", p.file, "photo.jpg");
+      f.append("file", p.file, p.file.name || "photo.jpg");
       return req("POST", "/history", f).then(function (r) {
-        delete pending[analysisId];
-        var scores = {};
-        Object.keys(a.indicators).forEach(function (k) { scores[k] = a.indicators[k].score; });
-        return { record: { id: r.id, takenAt: r.created_at || a.takenAt, source: a.source, note: "", unevenLight: a.lighting.uneven, overall: a.overall, scores: scores }, persisted: true };
+        delete pending[analysisId]; a.canSave = false;
+        var scores = {}, absolute = {};
+        Object.keys(a.indicators).forEach(function (k) { scores[k] = a.indicators[k].score; absolute[k] = a.indicators[k].absolute || null; });
+        var note = [(a.source === "camera" && deviceLabel()) || SOURCE[a.source], LIGHTING.standard, a.lighting.uneven ? "光線不均" : ""].filter(Boolean).join(" · ");
+        return { record: { id: r.id, takenAt: r.created_at || a.takenAt, source: a.source, note: note, unevenLight: a.lighting.uneven, overall: a.overall, scores: scores, absolute: absolute }, persisted: true };
       });
     },
 

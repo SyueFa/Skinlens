@@ -14,6 +14,7 @@
           ui.mk("thead", null, [ui.mk("tr", null, [ui.mk("th"), ui.mk("th", { text: "VISIA" }), ui.mk("th", { text: "SkinLens" })])]),
           ui.mk("tbody", null, ["怎麼拍", "怎麼算", "看哪裡", "怎麼比"].map(function (t, j) { return ui.mk("tr", null, [ui.mk("th", { text: t }), ui.mk("td", { text: k.r[j][0] }), ui.mk("td", { text: k.r[j][1] })]); }))
         ])]),
+        ui.mk("p", { class: "kn-v" }, [ui.mk("b", { text: "驗證結果 " }), k.v]),
         ui.mk("div", { class: "note" }, [ui.mk("b", { text: "手機的限制" }), k.lim])
       ])])])
     ]);

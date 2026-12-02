@@ -1,10 +1,10 @@
 (function () {
   var ui = SL.ui, $ = ui.$, S = SL.state, C = SL.content, KEYS = SL.contract.KEYS, D = SL.dialogs;
-  var editing = false, loading = null;
+  var editing = false, loading = null, gen = 0;
 
   function byId(id) { return (S.records || []).filter(function (r) { return r.id === id; })[0] || null; }
+  function stamp(r, o) { return ui.fmt.day(r.takenAt) + (o && ui.fmt.day(o.takenAt) === ui.fmt.day(r.takenAt) ? " " + ui.fmt.time(r.takenAt) : ""); }
   function label(r) { return ui.fmt.day(r.takenAt) + " " + ui.fmt.time(r.takenAt); }
-  function vals(r) { return KEYS.map(function (k) { return r.scores[k]; }); }
 
   function status(msg, retry, login) {
     var el = $("recStatus");
@@ -21,17 +21,22 @@
     S.pick = ids.indexOf("s4") > -1 && ids.indexOf("s2") > -1 && !r.some(function (x) { return !/^s\d$/.test(x.id); }) ? ["s4", "s2"] : [r[0].id, r[1].id];
   }
 
+  function stale() { return $("v-history").classList.contains("active") ? load() : undefined; }
+
   function load(force) {
     if (S.records && !force) return Promise.resolve();
     if (loading) return loading;
     status("正在載入紀錄…");
+    var g = gen;
     loading = SL.api.listRecords().then(SL.contract.records).then(function (r) {
+      if (g !== gen) return stale();
       S.records = r; defaultPick(); status("");
     }, function (err) {
+      if (g !== gen) return stale();
       if (err.status === 401) status("登入後才能查看自己的紀錄。", false, true);
       else status(err.message || "紀錄載入失敗。", true);
       throw err;
-    }).then(function (v) { loading = null; return v; }, function (e) { loading = null; throw e; });
+    }).then(function (v) { if (g === gen) loading = null; return v; }, function (e) { if (g === gen) loading = null; throw e; });
     return loading;
   }
 
@@ -47,14 +52,23 @@
   function summary() {
     var R = S.records || [], ok = S.pick.length === 2 && R.length >= 2;
     $("cmpBtn").setAttribute("aria-disabled", String(!ok));
-    $("cmpText").textContent = ok ? "已選 2 筆：" + ui.fmt.day(pair()[0].takenAt) + " 與 " + ui.fmt.day(pair()[1].takenAt) : R.length < 2 ? "至少需要 2 筆紀錄才能比較" : "已選 " + S.pick.length + " 筆，請勾 2 筆";
+    $("cmpText").textContent = ok ? "已選 2 筆：" + stamp(pair()[0], pair()[1]) + " 與 " + stamp(pair()[1], pair()[0]) : R.length < 2 ? "至少需要 2 筆紀錄才能比較" : "已選 " + S.pick.length + " 筆，請勾 2 筆";
   }
 
   function lv(s) { return s > 80 ? 0 : s > 60 ? 1 : s > 40 ? 2 : s > 20 ? 3 : 4; }
   function detail(r) {
-    var o = Math.round(r.overall), ind = {}, list = ui.mk("div", { class: "dt-ind" });
-    KEYS.forEach(function (k) { ind[k] = { score: r.scores[k], level: lv(r.scores[k]) }; });
+    var o = Math.round(r.overall), ind = {}, list = ui.mk("div", { class: "dt-ind" }), touched = false;
+    list.addEventListener("click", function () { touched = true; });
+    KEYS.forEach(function (k) { ind[k] = { score: r.scores[k], level: lv(r.scores[k]), absolute: r.absolute && r.absolute[k] }; });
     SL.advice.render(list, ind, null, null, "det");
+    if (SL.api.getRecord) SL.api.getRecord(r.id).then(SL.contract.analysis).then(function (a) {
+      if (!document.contains(list)) return;
+      var qs = Array.prototype.slice.call(list.querySelectorAll(".qa-q")), fi = qs.indexOf(document.activeElement);
+      var open = qs.map(function (q) { return q.getAttribute("aria-expanded"); });
+      SL.advice.render(list, a.indicators, a.advice, a.priorities, "det");
+      if (touched) list.querySelectorAll(".qa-q").forEach(function (q, i) { if (open[i]) q.setAttribute("aria-expanded", open[i]); });
+      if (fi > -1) list.querySelectorAll(".qa-q")[fi].focus({ preventScroll: true });
+    }, function () {});
     D.openSheet(ui.fmt.full(r.takenAt), [
       ui.mk("p", { class: "sub", style: "margin-bottom:14px", text: r.note }),
       ui.mk("div", { class: "dt-sum" }, [
@@ -77,22 +91,25 @@
     var y = function (s) { return 20 + (top - s) / (top - bot) * 135; }, c = $("chart"), grid = ui.mks("g", { class: "grid" }), nodes = [grid];
     for (var tv = top; tv >= bot; tv -= 5) { grid.appendChild(ui.mks("line", { x1: 30, x2: 330, y1: y(tv), y2: y(tv) })); nodes.push(ui.mks("text", { x: 0, y: y(tv) + 4 }, tv)); }
     var ref = pts.slice().reverse().filter(function (r) { return !r.unevenLight; })[0] || pts[n - 1];
-    var same = pts.map(function (r) { return r.note === ref.note && !r.unevenLight; });
-    var line = ui.mks("polyline", { class: "line", points: sc.map(function (s, i) { return same[i] ? X[i] + "," + y(s).toFixed(1) : null; }).filter(Boolean).join(" ") });
-    nodes.push(line);
+    var same = pts.map(function (r) { return r.note === ref.note && r.unevenLight === ref.unevenLight; });
+    var lp = sc.map(function (s, i) { return same[i] ? X[i] + "," + y(s).toFixed(1) : null; }).filter(Boolean);
+    var line = lp.length > 1 ? ui.mks("polyline", { class: "line", points: lp.join(" ") }) : null;
+    if (line) nodes.push(line);
     pts.forEach(function (r, i) {
       var last = i === n - 1;
       nodes.push(ui.mks("circle", { class: "pt" + (last ? " last" : "") + (same[i] ? "" : " off"), cx: X[i], cy: y(sc[i]), r: last ? 6 : 4.5 }));
-      nodes.push(ui.mks("text", { x: X[i], y: 186, "text-anchor": "middle" }, ui.fmt.day(r.takenAt)));
+      nodes.push(ui.mks("text", { x: X[i], y: 186, "text-anchor": "middle" }, pts.some(function (x) { return x !== r && ui.fmt.day(x.takenAt) === ui.fmt.day(r.takenAt); }) ? ui.fmt.time(r.takenAt) : ui.fmt.day(r.takenAt)));
     });
     var idx = same.map(function (v, i) { return v ? i : -1; }).filter(function (i) { return i > -1; });
     var cur = idx.length ? idx[idx.length - 1] : -1, prv = idx.length > 1 ? idx[idx.length - 2] : -1;
     var off = n - idx.length, latestOff = !same[n - 1], parts = [];
     if (latestOff) parts.push("最近一次 " + sc[n - 1] + " 分" + (pts[n - 1].unevenLight ? "，拍攝時光線不均" : "，拍攝條件不同") + "，沒有納入趨勢線");
-    if (cur > -1) parts.push((latestOff ? "同條件最近一次 " : "最近一次 ") + sc[cur] + " 分" + (prv > -1 ? (sc[cur] === sc[prv] ? "，和 " + ui.fmt.day(pts[prv].takenAt) + " 持平" : "，比 " + ui.fmt.day(pts[prv].takenAt) + (sc[cur] > sc[prv] ? " 高 " : " 低 ") + Math.abs(sc[cur] - sc[prv]) + " 分") : ""));
+    var when = function (r) { return pts.some(function (x) { return x !== r && ui.fmt.day(x.takenAt) === ui.fmt.day(r.takenAt); }) ? ui.fmt.day(r.takenAt) + " " + ui.fmt.time(r.takenAt) : ui.fmt.day(r.takenAt); };
+    if (cur > -1) parts.push((latestOff ? "同條件最近一次 " : "最近一次 ") + sc[cur] + " 分" + (prv > -1 ? (sc[cur] === sc[prv] ? "，和 " + when(pts[prv]) + " 持平" : "，比 " + when(pts[prv]) + (sc[cur] > sc[prv] ? " 高 " : " 低 ") + Math.abs(sc[cur] - sc[prv]) + " 分") : ""));
     $("chartSum").textContent = parts.join("；") + "。" + n + " 次紀錄介於 " + lo + "–" + hi + " 分" + (off ? "，空心點是條件不同的 " + off + " 筆" : "") + "。";
     c.setAttribute("aria-label", "整體分數：" + pts.map(function (r, i) { return ui.fmt.day(r.takenAt) + " " + sc[i]; }).join("、"));
     c.classList.remove("draw"); ui.fill(c, nodes);
+    if (!line) return;
     var len = Math.ceil(line.getTotalLength ? line.getTotalLength() : 400);
     line.style.strokeDasharray = len; c.style.setProperty("--len", len);
     void c.getBoundingClientRect(); c.classList.add("draw");
@@ -109,7 +126,7 @@
   function render() {
     var R = S.records || [], none = !R.length;
     if (none && editing) setEditing(false);
-    $("recCount").textContent = "全部紀錄（" + R.length + "）";
+    $("recCount").textContent = S.records ? "全部紀錄（" + R.length + "）" : "全部紀錄";
     $("recs").hidden = none; $("recEmpty").hidden = !none || !S.records;
     $("editBtn").hidden = none; $("recHint").hidden = none || editing;
     document.querySelector("#v-history .cmp").hidden = none;
@@ -155,37 +172,51 @@
   $("recs").addEventListener("click", function (e) {
     var o = e.target.closest(".open");
     if (o) { var x = byId(o.dataset.id); if (x) detail(x); return; }
-    var b = e.target.closest(".del"); if (!b) return;
+    var b = e.target.closest(".del"); if (!b || b.disabled) return;
     var r = byId(b.dataset.id); if (!r) return;
     D.ask("刪除這筆紀錄？", label(r) + " 的分析結果會刪除，無法復原。", "刪除", function () {
+      b.disabled = true;
       SL.api.deleteRecord(r.id).then(function () {
-        if (S.savedRecordId === r.id) { S.savedId = null; S.savedRecordId = null; $("saveBtn").textContent = "儲存到我的紀錄"; }
-        S.records = S.records.filter(function (x) { return x.id !== r.id; });
+        if (S.savedRecordId === r.id) { S.savedId = null; S.savedRecordId = null; }
+        if (S.records) S.records = S.records.filter(function (x) { return x.id !== r.id; });
         S.pick = S.pick.filter(function (id) { return id !== r.id; });
         render();
         ui.toast("已刪除 " + label(r) + " 的紀錄");
         var next = document.querySelector("#recs .del");
         if (next) next.focus(); else if (!S.records.length) $("recEmpty").querySelector("a").focus(); else $("editBtn").focus();
-      }, function (err) { ui.toast(err.message || "沒有刪除成功，請再試一次"); });
+      }, function (err) { b.disabled = false; if (err.status !== 401) ui.toast(err.message || "沒有刪除成功，請再試一次"); });
     });
   });
 
+  function absChg(x, y) {
+    if (!x || !y || x.unit !== y.unit) return null;
+    var p = x.value ? (y.value - x.value) / x.value * 100 : (y.value ? 100 : 0);
+    return { text: x.value + " → " + y.value + (x.unit === "%" ? "%" : " " + x.unit) + (x.value ? "（" + (p > 0 ? "+" : "") + Math.round(p) + "%）" : ""), noise: Math.abs(Math.round(p)) < 10 };
+  }
+
   $("cmpBtn").addEventListener("click", function () {
     if (S.pick.length !== 2) return;
-    var a = pair()[0], b = pair()[1], oc = chg(Math.round(b.overall - a.overall));
-    var row = function (t, x, y, c) { return ui.mk("tr", null, [ui.mk("th", { text: t }), ui.mk("td", { class: "num", text: x }), ui.mk("td", { class: "num", text: y }), ui.mk("td", null, [ui.mk("span", { class: "chg " + c[0], text: c[1] })])]); };
-    D.openSheet(ui.fmt.day(a.takenAt) + " → " + ui.fmt.day(b.takenAt), [
+    var a = pair()[0], b = pair()[1], oc = chg(Math.round(b.overall) - Math.round(a.overall)), any = false;
+    var row = function (t, x, y, m, c) { return ui.mk("tr", null, [ui.mk("th", { text: t }), ui.mk("td", { class: "num", text: x }), ui.mk("td", { class: "num", text: y }), ui.mk("td", { class: "sub", text: m || "—" }), ui.mk("td", null, [ui.mk("span", { class: "chg " + c[0], text: c[1] })])]); };
+    var rows = KEYS.map(function (k, i) {
+      var m = absChg(a.absolute && a.absolute[k], b.absolute && b.absolute[k]);
+      if (m) any = true;
+      var x = Math.round(a.scores[k]), y = Math.round(b.scores[k]);
+      return row(C.indicators[i].name, x, y, m && m.text, m && m.noise ? ["same", "誤差內"] : chg(y - x));
+    });
+    D.openSheet(stamp(a, b) + " → " + stamp(b, a), [
       ui.mk("p", { class: "sub", style: "margin-bottom:12px", text: a.note + " → " + b.note }),
       ui.mk("div", { class: "tbl-wrap" }, [ui.mk("table", { class: "tbl" }, [
-        ui.mk("thead", null, [ui.mk("tr", null, [ui.mk("th", { text: "指標" }), ui.mk("th", { class: "num", text: ui.fmt.day(a.takenAt) }), ui.mk("th", { class: "num", text: ui.fmt.day(b.takenAt) }), ui.mk("th", { text: "變化" })])]),
-        ui.mk("tbody", null, [row("整體分數", Math.round(a.overall), Math.round(b.overall), oc)].concat(KEYS.map(function (k, i) { return row(C.indicators[i].name, a.scores[k], b.scores[k], chg(b.scores[k] - a.scores[k])); })))
+        ui.mk("thead", null, [ui.mk("tr", null, [ui.mk("th", { text: "指標" }), ui.mk("th", { class: "num", text: stamp(a, b) }), ui.mk("th", { class: "num", text: stamp(b, a) }), ui.mk("th", { text: "量測值" }), ui.mk("th", { text: "變化" })])]),
+        ui.mk("tbody", null, [row("整體分數", Math.round(a.overall), Math.round(b.overall), "", oc)].concat(rows))
       ])]),
+      any ? ui.mk("p", { class: "sub", style: "margin-top:10px;font-size:.7647rem", text: "量測值變化在 10% 以內標示「誤差內」：可能只是兩次拍攝的差異，不一定是膚況改變。" }) : null,
       a.note !== b.note ? ui.mk("div", { class: "note" }, [ui.mk("b", { text: "光源不同" }), "兩次的拍攝光線不一樣，斑點與紅色區的差異可能來自光線，不一定是膚況改變。"]) : null
     ]);
   });
 
   SL.views.history = {
     enter: enter,
-    invalidate: function () { S.records = null; if ($("v-history").classList.contains("active")) enter(); }
+    invalidate: function () { S.records = null; loading = null; gen++; if ($("v-history").classList.contains("active")) enter(); }
   };
 })();

@@ -37,7 +37,7 @@
 | `source` | `"camera"` \| `"photo"` | 相機拍攝或相簿上傳 |
 | `frame_eyesClosed`、`frame_left`、`frame_right` | File，選填 | 只在相機拍攝時出現：閉眼、轉向左、轉向右三個步驟的截圖 |
 
-相機拍攝時，`image` 是第 1 步（正臉看鏡頭）的 JPEG，另外 3 張以 `frame_*` 欄位一起送出。後端可以先只用 `image`，其餘欄位忽略即可。所有照片都是**未鏡像**的原始畫面，畫面左側即照片左側（`lighting.brighterSide` 以此為準）。
+相機拍攝時，`image` 是第 1 步（正臉看鏡頭）的原始解析度照片，通常是 JPEG，依瀏覽器也可能是 PNG 或 WebP；另外 3 張以 `frame_*` 欄位一起送出。第 1 步沒拍到時 `image` 改用閉眼照，這時不再另外送 `frame_eyesClosed`。後端可以先只用 `image`，其餘欄位忽略即可。所有照片都是**未鏡像**的原始畫面，畫面左側即照片左側（`lighting.brighterSide` 以此為準）。
 
 成功時回 `201`，body 為 [Analysis](#analysis)。
 
@@ -51,7 +51,7 @@
 | 422 | `face_not_found` | 照片中找不到完整的臉，請正面重拍 |
 | 503 | `unavailable` | 分析服務暫時忙碌，請稍後再試 |
 
-> **隱私承諾**：拍照頁和常見問題都對使用者寫了「照片只用在這次分析，分析完成後不保存原圖」。後端必須照這句話做：分析完就刪除原圖，只保留分數。
+> **隱私承諾**：照片保存規則照 `docs/規則.md` §3：預設什麼都不存，分析完就丟棄；會員按「存到我的紀錄」才保存這次的分數與照片原圖（不留 EXIF / GPS）。前端的拍照頁、常見問題都照這個寫。
 
 前端至少會顯示分析動畫 `config.minAnalyzeMs`（預設 5.8 秒），API 回應比這個快也沒關係。
 
@@ -140,7 +140,7 @@
 |---|---|---|
 | `id` | string | 儲存紀錄時要用到 |
 | `takenAt` | ISO 時間 | 拍攝或上傳的時間 |
-| `source` | `camera` \| `photo` | 會顯示為「iPhone 前鏡頭」或「相簿照片」 |
+| `source` | `camera` \| `photo` | 報告顯示為「前鏡頭」或「相簿照片」；裝置名稱（例如 iPhone）在紀錄的 `note` 裡 |
 | `demo` | boolean | `true` 時，報告會標示「示範分數」。正式模型請給 `false` |
 | `overall` | 0–100 | 整體分數，**越高越好** |
 | `indicators.*.score` | 0–100 | 該指標的分數，**越高越好** (和整體分數同方向；後端算好，前端不換算) |
@@ -148,9 +148,15 @@
 | `lighting.uneven` | boolean | `true` 時，顯示「光線不太均勻」警告和重拍按鈕 |
 | `lighting.brighterSide` | `left` \| `right` | 指的是**照片畫面**的左右，不是使用者臉的左右 |
 | `lighting.stops` | number | 兩側亮度差幾級，前端直接顯示這個數字 |
+| `indicators.*.count`、`countName` | number、string | 選填。病灶數與名稱，例如「斑點 16 個」。紋理沒有病灶數 |
+| `indicators.*.absolute` | `{ name, value, unit }` | 選填。量測值（VISIA 的絕對分數），例如 `{ "name": "斑點面積", "value": 1.1, "unit": "%" }`，越低越好 |
 | `advice.*` | `{ tips: string[], personal: [string, string][], doctor: string }` | 選填。該指標的保養建議：`tips` 依等級的建議、`personal` 是「你的情況 → 建議」、`doctor` 是就醫提醒。沒有時前端依等級顯示內建文字 |
-| `priorities` | `{ key, why }[]` | 選填。優先改善的指標（最多 3 項）與原因，例如「只贏過 22% 的所有人」。沒有時前端選等級中等以上、分數最低的 3 項 |
-| `regions.*` | `[x, y][]` | 問題位置。座標是臉部示意圖上的百分比（0–100，原點在左上），每種最多 12 點。只標示額頭、鼻子、兩頰 |
+| `priorities` | `{ key, why }[]` | 選填。優先改善的指標（最多 3 項），依 `docs/規則.md` §2 排序。`why` 目前後端回傳分數（例如「54 分」），和指標列重複，前端不顯示。沒有時前端選等級中等以上、分數最低的 3 項（「僅供參考」排後面） |
+| `warnings` | `string[]` | 選填。拍攝品質提醒，顯示在報告的提醒框 |
+| `overlays.*`、`photo` | 圖片網址 | 選填。各指標的標示圖與分析用原圖（`png`、`jpeg`、`webp` 的 data URI，以 `/` 開頭的同站路徑，或 https 網址；其他格式視為沒有圖），「問題在哪裡」使用；載入失敗時退回臉部示意圖 |
+| `summary` | string | 選填。一句話總結 |
+| `saved`、`canSave` | boolean | 選填。`saved`：分析時已存檔；`canSave`：這次分析可以存到紀錄（`false` 時報告頁提示再分析一次）。沒有時 `canSave` 視為 `true` |
+| `regions.*` | `[x, y][]` | 問題位置（6 項指標各一組）。座標是臉部示意圖上的百分比（0–100，原點在左上），每種最多 12 點 |
 
 模擬資料的 level 依「明顯程度」(= 100 − score) 每 20 分一級：`<20 / <40 / <60 / <80 / 其餘`（和 `docs/規則.md` 相同），`overall = 100 − 平均明顯程度 × 0.83`。這只是示範；Flask 後端的分數與等級由模型端算好 (`score` = 100 − 嚴重度，每 20 分一級)。
 
@@ -164,7 +170,8 @@
   "note": "iPhone · 自然光",
   "unevenLight": false,
   "overall": 64,
-  "scores": { "spots": 48, "wrinkles": 72, "texture": 78, "pores": 12, "brownSpots": 91, "redAreas": 38 }
+  "scores": { "spots": 48, "wrinkles": 72, "texture": 78, "pores": 12, "brownSpots": 91, "redAreas": 38 },
+  "absolute": { "spots": { "name": "斑點面積", "value": 1.1, "unit": "%" }, "wrinkles": null, "texture": null, "pores": null, "brownSpots": null, "redAreas": null }
 }
 ```
 
@@ -172,16 +179,20 @@
 |---|---|
 | `note` | **由後端組合**，前端不會傳送：依 `source` 與光線檢測結果產生，例如「iPhone · 自然光」「相簿照片 · 光線不均」。顯示在紀錄列表的第二行。比較兩筆紀錄時，若兩筆的 `note` 不同，前端會提醒「光源不同，差異可能來自光線」 |
 | `unevenLight` | 拍攝時光線是否不均，保留給之後的篩選功能使用 |
+| `absolute` | 選填。各指標的量測值 `{ name, value, unit }`（沒有時為 `null`），顯示在紀錄詳細各指標的第二行 |
 
 ---
 
-## 只有模擬後端才有的功能
+## 各模式的功能差異
 
-`SL.api.capabilities` 告訴畫面哪些功能可以用：
+`SL.api.capabilities` 告訴畫面哪些功能可以用（mock = 瀏覽器內模擬資料，flask = 接現有 Flask，http = 照本文件實作的新後端）：
 
-| 能力 | mock | http | 影響 |
-|---|---|---|---|
-| `sample` | ✓ | ✗ | 直接打開報告頁、還沒做過分析時，mock 會顯示範例報告；http 模式會導回拍照頁 |
-| `resetDemo` | ✓ | ✗ | 「更多」選單的「重設範例資料」只在 mock 模式出現 |
-| `demo` | ✓ | ✗ | 聯絡表單送出後的提示文字不同；登入頁顯示「帳號只存在這台裝置」 |
-| `accounts` | ✓ | ✗ | 有 `SL.api.auth` 時顯示右上角帳號按鈕與 `#login`、`#account`。mock 的帳號存在 localStorage（密碼以 SHA-256 雜湊），只供展示；flask 模式接 `/api/auth/*` |
+| 能力 | mock | flask | http | 影響 |
+|---|---|---|---|---|
+| `sample` | ✓ | ✗ | ✗ | 直接打開報告頁、還沒做過分析時，mock 顯示範例報告；其他模式導回拍照頁 |
+| `resetDemo` | ✓ | ✗ | ✗ | 「更多」選單的「重設範例資料」只在 mock 出現 |
+| `demo` | ✓ | ✗ | ✗ | 聯絡表單送出後的提示文字不同；登入頁顯示「帳號只存在這台裝置」；存檔不需要登入 |
+| `accounts` | ✓ | ✓ | ✗ | 有 `SL.api.auth` 時顯示右上角帳號按鈕與 `#login`、`#account`。mock 的帳號存在 localStorage（密碼以 SHA-256 雜湊），只供展示；flask 接 `/api/auth/*`；http 沒有帳號端點 |
+| `contact` | ✓ | ✓ | ✓ | 聯絡表單；`false` 時隱藏表單，只顯示信箱 |
+| `getRecord`（函式） | ✗ | ✓ | ✗ | 紀錄詳細先用列表資料顯示，有 `SL.api.getRecord` 時再讀單筆完整報告（`GET /api/history/<id>`），補上個人化建議、就醫提醒與優先改善。本文件沒有定義單筆端點，http 模式只顯示列表資料 |
+| `autoSave` | ✗ | ✗ | ✗ | `true` 時分析就自動存檔、報告頁不顯示存檔按鈕。目前三種模式都要按「存到我的紀錄」 |

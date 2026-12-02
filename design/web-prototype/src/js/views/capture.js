@@ -37,17 +37,59 @@
   // 拍照品質：跟鏡頭要最高解析度；支援的瀏覽器 (Android Chrome)
   // 用真正的拍照功能拿感光元件完整解析度，不支援 (iPhone Safari) 才用影片畫面。毛孔、紋理要越清楚越好
   var VIDEO_IDEAL = { width: { ideal: 4096 }, height: { ideal: 3072 } }, VIDEO_FALLBACK = { width: { ideal: 1920 }, height: { ideal: 1440 } };
-  var STILL_MAX_SIDE = 4096, FRAME_MAX_SIDE = 1280, PHOTO_TIMEOUT_MS = 4000;
+  var STILL_MAX_SIDE = 4096, FRAME_MAX_SIDE = 1280, PHOTO_TIMEOUT_MS = 4000, BURST_TIMEOUT_MS = 1000, photoOpts = null;
   var BURST = 3, BURST_GAP_MS = 400;                      // 閉眼連拍 3 張，後端每張各自分析、取中位數
   var FRAME_START_MS = 1000, FRAME_EVERY_MS = 600;        // 睜眼那步：等自動曝光穩定 1 秒，之後每 0.6 秒抓一張 (眼白校色)
   var photoCap = null, photoOff = false, frameTimer = 0;
+
+  var ARC = function (a) { return a >= 315 || a < 45 ? "front" : a < 135 ? "right" : a < 225 ? "eyesClosed" : "left"; };
+  ui.fill($("capTicks"), Array.apply(null, Array(72)).map(function (_, i) {
+    var a = i * 5, r = a * Math.PI / 180, s = Math.sin(r), c = -Math.cos(r);
+    return ui.mks("line", { class: "t-" + ARC(a), style: "--i:" + i, x1: (s * 86).toFixed(2), y1: (c * 86).toFixed(2), x2: (s * 97).toFixed(2), y2: (c * 97).toFixed(2) });
+  }));
+  var POSE_OK = { yaw: 10, pitch: 12 }, SIDE_MIN_YAW = 25, poseRaf = 0;
+  function judge(st, p) {
+    if (st.key === "left" || st.key === "right") {
+      if (!p) return { ok: false, hint: "轉回來一點，鏡頭看不到臉", fill: 0 };
+      var y = st.key === "left" ? p.yaw : -p.yaw, dir = st.key === "left" ? "左" : "右";
+      return { ok: y >= SIDE_MIN_YAW, hint: y >= SIDE_MIN_YAW ? "✓ 角度 OK" : "再往" + dir + "轉一點", fill: Math.max(0, Math.min(1, y / SIDE_MIN_YAW)) };
+    }
+    if (!p) return { ok: false, hint: "把臉放進圓框裡" };
+    if (p.yaw < -POSE_OK.yaw) return { ok: false, hint: "臉往左轉一點" };
+    if (p.yaw > POSE_OK.yaw) return { ok: false, hint: "臉往右轉一點" };
+    if (p.pitch < -POSE_OK.pitch) return { ok: false, hint: "手機舉高到眼睛的高度" };
+    if (p.pitch > POSE_OK.pitch) return { ok: false, hint: "手機放低到眼睛的高度" };
+    return { ok: true, hint: "✓ 位置與角度 OK" };
+  }
+  function track(id, cur) {
+    var chip = $("capChip"), last = 0, arcs = {};
+    ["left", "right"].forEach(function (k) {
+      var t = Array.prototype.slice.call($("capTicks").querySelectorAll(".t-" + k));
+      arcs[k] = k === "left" ? t.reverse() : t;
+    });
+    cancelAnimationFrame(poseRaf);
+    (function tick(now) {
+      if (id !== seq) { chip.textContent = "✓ 位置與角度 OK"; chip.classList.remove("warn"); return; }
+      poseRaf = requestAnimationFrame(tick);
+      if (now - last < 66) return;
+      last = now;
+      var st = cur(); if (!st) return;
+      var r = judge(st, SL.pose.detect($("capVideo")));
+      chip.textContent = r.hint; chip.classList.toggle("warn", !r.ok);
+      if (arcs[st.key]) arcs[st.key].forEach(function (t, i) { t.classList.toggle("on", i < Math.round(r.fill * arcs[st.key].length)); });
+    })(0);
+  }
+
+  function faceState(st, done) {
+    $("capFace").setAttribute("class", ["face", "run", st.f, "at-" + st.key].concat(done.map(function (k) { return "ok-" + k; })).filter(Boolean).join(" "));
+  }
 
   function open(run) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error("unsupported"));
     function ask(c) { return navigator.mediaDevices.getUserMedia({ video: Object.assign({ facingMode: "user" }, c), audio: false }); }
     return ask(VIDEO_IDEAL).catch(function (e) { if (e && e.name === "OverconstrainedError") return ask(VIDEO_FALLBACK); throw e; }).then(function (s) {
       if (run !== seq) { s.getTracks().forEach(function (t) { t.stop(); }); throw new Error("stale"); }
-      stream = s; photoCap = null; photoOff = false;
+      stream = s; photoCap = null; photoOff = false; photoOpts = null;
       var v = $("capVideo"); v.srcObject = s; v.hidden = false;
       document.querySelector(".cam").classList.add("live");
       return v.play().catch(function () {});
@@ -76,49 +118,51 @@
   }
 
   // 真正拍照：方向和影片畫面不同、或沒有比影片畫面清楚時不用 (避免後端找不到臉)；失敗一次就改用影片畫面
-  function takePhoto() {
+  function takePhoto(limit) {
     var v = $("capVideo"), track = stream && stream.getVideoTracks()[0];
     if (photoOff || !window.ImageCapture || !track) return Promise.resolve(null);
     photoCap = photoCap || new ImageCapture(track);
-    return timeout(photoCap.getPhotoCapabilities(), 1500).then(function (c) {
+    return (photoOpts ? Promise.resolve(photoOpts) : timeout(photoCap.getPhotoCapabilities(), 1500).then(function (c) {
       return c.imageWidth && c.imageWidth.max ? { imageWidth: c.imageWidth.max, imageHeight: c.imageHeight.max } : {};
-    }, function () { return {}; }).then(function (opts) {
-      return timeout(photoCap.takePhoto(opts), PHOTO_TIMEOUT_MS);
+    }, function () { return {}; }).then(function (o) { return (photoOpts = o); })).then(function (opts) {
+      return timeout(photoCap.takePhoto(opts), limit || PHOTO_TIMEOUT_MS);
     }).then(function (blob) {
       if (!blob || blob.size < 20000) return null;
-      return createImageBitmap(blob).then(function (bmp) {
+      return createImageBitmap(blob, { imageOrientation: "from-image" }).then(function (bmp) {
         var w = bmp.width, h = bmp.height; if (bmp.close) bmp.close();
         var same = (h >= w) === (v.videoHeight >= v.videoWidth);
-        return same && Math.max(w, h) > Math.max(v.videoWidth, v.videoHeight) ? tag(new File([blob], "capture.jpg", { type: "image/jpeg" }), "photo", w, h) : null;
+        return same && Math.max(w, h) > Math.max(v.videoWidth, v.videoHeight) ? tag(new File([blob], "capture." + ({ "image/png": "png", "image/webp": "webp" }[blob.type] || "jpg"), { type: blob.type || "image/jpeg" }), "photo", w, h) : null;
       });
     }).catch(function () { photoOff = true; photoCap = null; return null; });
   }
 
-  function snap() { return takePhoto().then(function (f) { return f || grab(STILL_MAX_SIDE, .95); }); }
+  function snap(limit) { return takePhoto(limit).then(function (f) { return f || grab(STILL_MAX_SIDE, .95); }); }
 
   // 連拍 n 張 (間隔 BURST_GAP_MS)
   function burst(n) {
     var out = [];
     return (function next(i) {
-      return snap().then(function (f) { if (f) out.push(f); return i + 1 < n ? delay(BURST_GAP_MS).then(function () { return next(i + 1); }) : out; });
+      return snap(BURST_TIMEOUT_MS).then(function (f) { if (f) out.push(f); return i + 1 < n ? delay(BURST_GAP_MS).then(function () { return next(i + 1); }) : out; });
     })(0);
   }
 
   // 睜眼那步在背景抓影格 (後端用眼白校色)；支援的裝置鎖白平衡，睜眼影格和閉眼照片的顏色才一致
+  var frameRun = 0;
   function startFrames(list) {
     stopFrames();
+    var run = frameRun;
     frameTimer = setTimeout(function () {
       var t = stream && stream.getVideoTracks()[0];
-      try { if (t && t.getCapabilities && (t.getCapabilities().whiteBalanceMode || []).indexOf("manual") > -1) t.applyConstraints({ advanced: [{ whiteBalanceMode: "manual" }] }); } catch (e) {}
+      try { if (t && t.getCapabilities && (t.getCapabilities().whiteBalanceMode || []).indexOf("manual") > -1) t.applyConstraints({ advanced: [{ whiteBalanceMode: "manual" }] }).catch(function () {}); } catch (e) {}
       var busyGrab = false;
       frameTimer = setInterval(function () {
         if (busyGrab) return;
         busyGrab = true;
-        grab(FRAME_MAX_SIDE, .9).then(function (f) { if (f) list.push(f); busyGrab = false; });
+        grab(FRAME_MAX_SIDE, .9).then(function (f) { if (f && run === frameRun) list.push(f); busyGrab = false; });
       }, FRAME_EVERY_MS);
     }, FRAME_START_MS);
   }
-  function stopFrames() { clearTimeout(frameTimer); clearInterval(frameTimer); frameTimer = 0; }
+  function stopFrames() { frameRun++; clearTimeout(frameTimer); clearInterval(frameTimer); frameTimer = 0; }
 
   function release() {
     stop();
@@ -133,6 +177,7 @@
     $("capSub").textContent = "把臉放進圓框，手機和眼睛同高，準備好就按開始。";
     $("capCount").textContent = "";
     $("capFace").className = "face";
+    $("capTicks").querySelectorAll(".on").forEach(function (t) { t.classList.remove("on"); });
     Array.prototype.forEach.call($("capDots").children, function (d) { d.classList.remove("on"); });
     $("capStart").hidden = false;
     $("capVoice").textContent = "開始後會有語音和震動提示";
@@ -153,12 +198,26 @@
 
   function run(cam, id) {
     var openFrames = [];
-    var face = $("capFace"), ring = $("capRing"), cnt = $("capCount"), live = $("capLive"), dots = $("capDots").children;
+    var face = $("capFace"), cnt = $("capCount"), live = $("capLive"), dots = $("capDots").children, done = [], now = null;
+    var shots = { source: "camera", mirror: true, frames: {} };
+    if (cam) SL.pose.load().then(function (ok) { if (ok && id === seq) track(id, function () { return now; }); });
     $("capStart").hidden = true;
     $("capVoice").textContent = "語音引導中 · 震動提示";
     function step(i) {
       if (id !== seq) return;
       if (i >= STEPS.length) {
+        now = null;
+        if (cam && !shots.file && openFrames.length) shots.file = openFrames[openFrames.length - 1];
+        if (cam && !shots.file && shots.frames.eyesClosed) shots.file = shots.frames.eyesClosed;
+        if (cam && !shots.file) {
+          stop(); face.className = "face";
+          $("capTitle").textContent = "沒有拍到正臉"; $("capSub").textContent = "請確認臉在圓框內、光線充足，再按一次開始。";
+          live.textContent = "沒有拍到正臉，請重新拍攝"; cnt.textContent = "";
+          $("capStart").hidden = false; ui.toast("沒有拍到正臉，請重新拍攝");
+          return;
+        }
+        if (cam) { shots.url = URL.createObjectURL(shots.file); S.photo = shots; }
+        face.classList.add("all");
         cnt.textContent = "✓"; $("capTitle").textContent = "拍攝完成"; $("capSub").textContent = "正在上傳照片";
         live.textContent = "拍攝完成，正在上傳照片";
         beep(1320, 400); buzz(200); say("拍攝完成");
@@ -166,40 +225,44 @@
         ui.later(function () { location.hash = "#analyzing"; }, 1200);
         return;
       }
-      var st = STEPS[i];
+      var st = STEPS[i]; now = st;
       $("capStep").textContent = "步驟 " + (i + 1) + " / 4";
       $("capTitle").textContent = st.t; $("capSub").textContent = st.s;
       live.textContent = "步驟 " + (i + 1) + "：" + st.t + "。" + st.s;
-      face.className = "face" + (st.f ? " " + st.f : "");
+      faceState(st, done);
       say(st.t + "。" + st.s); buzz(60);
       Array.prototype.forEach.call(dots, function (d, k) { d.classList.toggle("on", k <= i); });
       cnt.textContent = "";
-      if (i === 0 && innerWidth < 900) $("capTitle").scrollIntoView({ behavior: ui.motionOK ? "smooth" : "auto", block: "center" });
+      if (i === 0 && innerWidth < 900) document.querySelector(".cam").scrollIntoView({ behavior: ui.motionOK ? "smooth" : "auto", block: "start" });
       if (i === 0 && cam) startFrames(openFrames);
       ui.later(function () {
+        if (id !== seq) return;
         var n = 3;
         (function count() {
           cnt.textContent = n; cnt.classList.remove("pop"); void cnt.offsetWidth; cnt.classList.add("pop");
           beep(880, 120);
           ui.later(function () {
+            if (id !== seq) return;
             n--;
             if (n > 0) count();
             else {
-              cnt.textContent = "✓"; ring.classList.remove("ok"); void ring.offsetWidth; ring.classList.add("ok");
+              cnt.textContent = "✓"; done.push(st.key); face.classList.add("ok-" + st.key);
               if (i === 0) stopFrames();
               // 閉眼那步連拍 BURST 張；其他步驟各拍一張 (都用最高解析度)
               var shot = cam ? (STEPS[i].key === "eyesClosed" ? burst(BURST) : snap().then(function (f) { return f ? [f] : []; })).then(function (fs) {
-                if (!fs.length || id !== seq) return;
-                if (i === 0) S.photo = { file: fs[0], url: URL.createObjectURL(fs[0]), source: "camera", mirror: true, frames: { open: openFrames.slice() } };
-                else if (S.photo && STEPS[i].key === "eyesClosed") { S.photo.frames.eyesClosed = fs[0]; S.photo.frames.bursts = fs.slice(1); }
-                else if (S.photo) S.photo.frames[STEPS[i].key] = fs[0];
+                if (id !== seq) return;
+                if (i === 0) shots.frames.open = openFrames.slice();
+                if (!fs.length) return;
+                if (i === 0) shots.file = fs[0];
+                else if (STEPS[i].key === "eyesClosed") { shots.frames.eyesClosed = fs[0]; shots.frames.bursts = fs.slice(1); }
+                else shots.frames[STEPS[i].key] = fs[0];
               }) : Promise.resolve();
               shot.then(function () {
                 if (id !== seq) return;
                 // 拍好了：嗶一聲；閉眼那步嗶兩聲 (畫面上寫「聽到嗶兩聲就可以睜眼」)
                 beep(1320, 150); buzz(80);
-                if (STEPS[i].key === "eyesClosed") setTimeout(function () { if (id === seq) beep(1320, 150); }, 250);
-                ui.later(function () { ring.classList.remove("ok"); step(i + 1); }, 800);
+                if (STEPS[i].key === "eyesClosed") ui.later(function () { if (id === seq) beep(1320, 150); }, 250);
+                ui.later(function () { step(i + 1); }, 800);
               });
             }
           }, TICK);
@@ -217,7 +280,6 @@
     if (!f) return;
     if (!/^image\//.test(f.type) && !/\.(heic|heif)$/i.test(f.name)) { ui.toast("請選擇照片檔（JPG、PNG 或 HEIC）"); return; }
     release();
-    stop();
     S.photo = { file: f, url: URL.createObjectURL(f), source: "photo" };
     location.hash = "#analyzing";
   });

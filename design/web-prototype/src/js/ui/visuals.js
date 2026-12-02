@@ -326,7 +326,7 @@
         D[i] = 128 - nx * m * 127; D[i + 1] = 128 - ny * m * 127; D[i + 2] = 128; D[i + 3] = 255;
       }
       x2.putImageData(img, 0, 0);
-      c2.toBlob(function (b) { done(URL.createObjectURL(b)); });
+      c2.toBlob(function (b) { if (b) done(URL.createObjectURL(b)); });
     }
     function chan(scale, keep) {
       var m = keep === "r" ? "1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" : keep === "g" ? "0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0" : "0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0";

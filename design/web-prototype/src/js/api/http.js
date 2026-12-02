@@ -22,14 +22,14 @@ SL.apiHttp = function (base) {
   }
 
   return {
-    capabilities: { demo: false, resetDemo: false, sample: false, accounts: false },
+    capabilities: { demo: false, resetDemo: false, sample: false, contact: true, autoSave: false, accounts: false },
 
     analyze: function (input) {
       if (!input.file) return Promise.reject(ApiError(400, "需要一張照片才能分析"));
       var f = new FormData();
       f.append("image", input.file);
       f.append("source", input.source);
-      for (var k in input.frames || {}) f.append("frame_" + k, input.frames[k]);
+      ["eyesClosed", "left", "right"].forEach(function (k) { var x = input.frames && input.frames[k]; if (x instanceof Blob && x !== input.file) f.append("frame_" + k, x); });
       return req("POST", "/analyses", f);
     },
 
