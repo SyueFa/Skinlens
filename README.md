@@ -13,7 +13,7 @@
 | 後端 | Python 3.12、Flask 3 (Blueprint、session 登入) |
 | 資料庫 | MongoDB (pymongo)，本機或 MongoDB Atlas |
 | 影像分析 | OpenCV、MediaPipe Face Landmarker (478 點)、scikit-image |
-| 機器學習 | PyTorch U-Net (皺紋分割，網站用 ONNX Runtime 在 CPU 推論)、scikit-learn Gradient Boosting (校正模型，目前沒有指標使用) |
+| 機器學習 | PyTorch U-Net (皺紋分割、痘痘偵測，網站用 ONNX Runtime 在 CPU 推論)、scikit-learn Gradient Boosting (校正模型，目前沒有指標使用) |
 
 系統架構圖與流程圖：[docs/architecture.drawio](docs/architecture.drawio) (用 draw.io 打開)。
 
@@ -27,6 +27,8 @@ cp .env.example .env                      # 修改 SECRET_KEY、管理員帳密
 uv run python scripts/download_models.py  # 下載 MediaPipe 臉部模型 (3.7MB) 與前端拍照引導用的網頁版 (約 19MB，不進 git)
 uv run python app.py                      # → http://localhost:5000 (前端 + API 同一個網址)
 ```
+
+AI 模型檔 (`models/wrinkle_seg.onnx`、`models/acne_seg.onnx`) 不進 git，`download_models.py` 也不會下載，要另外取得後放進 `models/`；沒有時皺紋退回 Frangi 傳統演算法、痘痘改用演算法偵測 (準確度較低，見「準確度」)。
 
 `.env` 的 `ADMIN_EMAIL` / `ADMIN_PASSWORD` 會在啟動時自動建立管理員帳號 (後台只有 API：`/api/admin/*`，例如聯絡表單訊息 `GET /api/admin/contacts`)。
 更新校準檔 (`models/*.json`) 後要重新啟動。
@@ -441,10 +443,17 @@ uv run pytest -q    # 使用獨立的 skinlens_test 資料庫，跑過所有頁�
 
 ## 部署 (Render + MongoDB Atlas)
 
+> 目前**尚未部署**，以下是規劃步驟；展示以本機執行為主。
+
 1. MongoDB Atlas 建立免費叢集，取得 `mongodb+srv://...` 連線字串
 2. Render 新增 Web Service，連到這個 repo
 3. Start Command：`uv run python scripts/download_models.py && uv run python app.py`
 4. Environment Variables：`MONGO_URI`、`SECRET_KEY`、`ADMIN_EMAIL`、`ADMIN_PASSWORD`、`PYTHON_VERSION=3.12.6`
+
+注意：
+- AI 模型檔不進 git，雲端要另外放入，否則會退回傳統演算法
+- Render 免費方案只有 512 MB 記憶體、閒置會休眠；影像分析 (MediaPipe + ONNX Runtime + 最大 4096 px 的照片) 可能超過，部署前要先實測，必要時升級方案
+- 頭像、歷史縮圖等存在 `data/` 的檔案，在 Render 重啟或重新部署後會消失
 
 ## 拍攝規範 (影響準確度最大的因素)
 
