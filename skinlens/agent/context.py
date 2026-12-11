@@ -68,6 +68,7 @@ def read_report(d):
     if overall is None or not 0 <= overall <= 100:
         overall = sum(v["score"] for v in items.values()) / len(items)
     return {"overall": round(overall), "items": items, "uneven": bool(q.get("light_uneven")),
+            "side_scored": d.get("side_scored") is True,
             "device": q.get("device") if isinstance(q.get("device"), str) else None,
             "created_at": d["created_at"] if isinstance(d.get("created_at"), str) else None,
             "notes": sorted({n for ns in quality_notes(warnings).values() for n in ns})}
@@ -114,6 +115,8 @@ def progress_text(cur, prev):
         why.append("兩次用不同手機")
     if cur["uneven"] or prev["uneven"]:
         why.append("有一次光線不均勻")
+    if cur["side_scored"] != prev["side_scored"]:
+        why.append("有一次沒有拍側臉")
     if why:
         return f"不能直接比較，因為{'、'.join(why)}。請用同一支手機、同樣的光線再拍一次。不要說進步或退步。"
     when = f"上次是 {prev['created_at'][:10]}。" if prev["created_at"] else ""

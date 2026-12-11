@@ -92,6 +92,7 @@ def history():
         "id": str(a["_id"]), "created_at": a["created_at"].isoformat(), "lighting": a["lighting"],
         "overall_score": a["overall_score"], "summary": a["summary"], "device": a.get("device"),
         "source": a.get("source"), "uneven_light": bool(a.get("light_uneven")),
+        "side_scored": bool(a.get("side_scored")),
         "scores": {k: round(100 - v["severity"], 1) for k, v in a["results"].items()},
         "absolute": {k: _absolute(k, v) for k, v in a["results"].items()},
     } for a in rows])

@@ -9,7 +9,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 from itsdangerous import URLSafeTimedSerializer
-from ..config import UPLOAD_DIR, PROC_DIR, HISTORY_DIR, CONSENT_SAVE_DIR, BASE_DIR, SECRET_KEY
+from ..config import UPLOAD_DIR, PROC_DIR, HISTORY_DIR, CONSENT_SAVE_DIR, BASE_DIR, SECRET_KEY, SIDE_SCORE
 from ..db import subjects, images, analyses, now
 from ..analysis.preprocess import load_image, preprocess, apply_color, device_model
 from ..analysis import color
@@ -64,6 +64,10 @@ def score_basis(k, r):
 SIDE_INDICATORS = {"wrinkles": detect_wrinkles, "spots": detect_spots,
                    "brown_spots": detect_brown_spots, "red_areas": detect_red_areas}
 SIDE_MIN_TURN = 0.12
+# 側臉計分 (.env 的 SIDE_SCORE=1 才會用)：每一側占 15%，其餘是正臉。側臉看哪一區：
+SIDE_WEIGHT = 0.15
+SIDE_SCORE_YAW = 20.0     # 轉超過這個角度 (度) 才計分：正臉常模排除的就是這些照片 (拍照流程會引導到 25°)
+SIDE_REGION = {"wrinkles": "crow", "spots": "cheek", "brown_spots": "cheek", "red_areas": "cheek"}
 # 反光 (油光 + 過曝) 占皮膚 % 超過這個值就提醒洗臉重拍：FFHQ 參考族群的第 90 百分位約 12.8%
 # (手機沒有交叉偏振片，表面油光只能靠使用者洗臉減少)
 SHINE_WARN_PCT = 12.0
@@ -280,7 +284,8 @@ def _percentiles(results, age, gender, lighting):
     if not g:
         return {}, None
     qs = np.array(_load_norms()["quantiles"], float)
-    return {k: round(100 - _rank_pct(g["q"][k], qs, r["severity"])) for k, r in results.items() if k in g["q"]}, info
+    return {k: round(100 - _rank_pct(g["q"][k], qs, r.get("severity_front", r["severity"])))
+            for k, r in results.items() if k in g["q"]}, info      # 常模是正臉的，所以用正臉的嚴重度比
 
 
 def store_training_image(data, pp, feats, lighting, subject_code=None, source="upload", subject_info=None, group=None):
@@ -349,6 +354,8 @@ def build_report(pp, results, age, lighting, gender=None):
                       "grade_name": HAYASHI_NAMES[r["hayashi_grade"]], "severity_hayashi": r["severity_hayashi"],
                       "severity_area": r["severity_area"]} if r.get("acne_method") == "ai" else None),
             "source": r["source"], "percentile": pct.get(k), "experimental": k in EXPERIMENTAL,
+            # 有算側臉時：正臉、左臉、右臉各自的分數 (score 是加權後的)；沒算側臉是 None
+            "side_scores": r.get("side_scores"),
             "absolute": absolute(k, r), "count_name": COUNT_NAME.get(k), "basis": score_basis(k, r),
             "worst_regions": [w[0] for w in worst if w[1] > 0],
             "what": kb["what"], "causes": kb["causes"], "advice": kb["advice"][lv],
@@ -384,8 +391,8 @@ def _yaw_ratio(pp):
 
 def analyze_sides(sides, illuminant=None):
     """側臉補充分析 (網頁拍照流程的左、右轉照片)，像 VISIA 的側面照：
-    看魚尾紋 (皺紋) 與外側臉頰的斑點、棕色斑、紅色區。主分數仍來自正臉照片 —— 嚴重度曲線是用
-    正臉照片校準的，側臉數值只列出量測值與標示位置，不換算成分數。
+    看魚尾紋 (皺紋) 與外側臉頰的斑點、棕色斑、紅色區。這裡只給量測值與標示位置；
+    嚴重度曲線是用正臉照片校準的，要算進分數得另外換算 (score_sides)。
     illuminant：沿用正臉照片的光源 (同一台相機、只隔幾秒)。"""
     out = []
     for b in sides:
@@ -398,18 +405,67 @@ def analyze_sides(sides, illuminant=None):
         # 鼻尖偏向畫面某一邊時，看得到的是另一邊的臉頰。網頁相機存的影像不鏡像，
         # 畫面右半 = 本人左臉。分區名稱 *_l / *_r 是畫面的左 / 右
         suffix, side = ("r", "左臉") if turn < 0 else ("l", "右臉")
-        item = {"side": side, "turn": round(abs(turn) * 2, 2), "original": _b64(sp["face"]),
-                "metrics": {}, "overlays": {}}
+        pose = sp["quality"].get("pose")
+        item = {"side": side, "turn": round(abs(turn) * 2, 2), "yaw": abs(pose["yaw"]) if pose else None,
+                "original": _b64(sp["face"]), "metrics": {}, "overlays": {}}
         if abs(turn) < SIDE_MIN_TURN:
             item["warning"] = "臉轉得不夠，側面看不清楚；下次請再多轉一點 (約 45 度)"
         for k, fn in SIDE_INDICATORS.items():
             r = fn(sp)
             item["metrics"][k] = {"name": KB[k]["name"], "count": r["count"],
+                                  "method": r.get("method"),
                                   "crow": r["by_region"].get(f"crow_{suffix}"),
                                   "cheek": r["by_region"].get(f"cheek_{suffix}")}
             item["overlays"][k] = _b64(overlay(sp["face"], r["mask"], COLORS[k]))
         out.append(item)
     return out
+
+
+# 側臉的評分標準 (scripts/build_side_norms.py)：FFHQ 中轉頭的照片，各指標側臉量測值的百分位表
+SIDE_NORMS_FILE = BASE_DIR / "models" / "side_norms.json"
+
+
+def _load_side_norms():
+    return json.loads(SIDE_NORMS_FILE.read_text(encoding="utf-8")) if SIDE_NORMS_FILE.exists() else None
+
+
+def side_usable(s):
+    """這張側臉能不能計分：偵測得到臉，而且轉得夠。"""
+    return "error" not in s and "warning" not in s and (s["yaw"] or 0) >= SIDE_SCORE_YAW
+
+
+def score_sides(results, sides):
+    """把側臉算進嚴重度 (直接改 results)，回傳有沒有算到。
+    側臉量測值不能套正臉的校準曲線 (看到的面積、角度不同)，所以用名次對應：這個側臉在轉頭的人裡排第幾百分位，
+    就當成正臉同一個百分位的嚴重度。缺一側、沒轉夠、量不到時，那一側的權重歸正臉。"""
+    front, side = _load_norms(), _load_side_norms()
+    if not (SIDE_SCORE and front and side):
+        return False
+    best = {}
+    for s in sides:                       # 兩張拍到同一側時，用轉得比較多的那張
+        if side_usable(s) and s["turn"] >= best.get(s["side"], s)["turn"]:
+            best[s["side"]] = s
+    used = False
+    for k, region in SIDE_REGION.items():
+        ref, r = side["q"].get(k), results.get(k)
+        if not ref or r is None:
+            continue
+        sev = {}
+        for name, s in best.items():
+            m = s["metrics"][k]
+            if m[region] is None or m["method"] != side["method"][k]:     # 偵測方法不同，數值不能比
+                continue
+            pct = _rank_pct(ref, side["quantiles"], m[region])
+            sev[name] = float(np.interp(pct, front["quantiles"], front["groups"]["all"]["q"][k]))
+        if not sev:
+            continue
+        f = r["severity_front"] = r["severity"]
+        r["severity"] = round(f + sum(SIDE_WEIGHT * (v - f) for v in sev.values()), 1)
+        r["side_scores"] = {"front": round(100 - f, 1),
+                            "left": round(100 - sev["左臉"], 1) if "左臉" in sev else None,
+                            "right": round(100 - sev["右臉"], 1) if "右臉" in sev else None}
+        used = True
+    return used
 
 
 def strip_images(report):
@@ -472,10 +528,12 @@ def analyze(data: bytes, lighting="standard", age=None, gender=None, skin_type=N
         pp, results, feats = extract(data, lighting, frames, device)
     if capture:
         pp["quality"]["capture"] = capture
+    side_items = analyze_sides(sides, pp["color"].get("illuminant_bgr")) if sides else None
+    side_scored = bool(side_items) and lighting == "standard" and score_sides(results, side_items)
     report = build_report(pp, results, age, lighting, gender)
+    report["side_scored"] = side_scored           # 有沒有算側臉：有算和沒算的分數不能直接比
     if sides:
-        ill = pp["color"].get("illuminant_bgr")
-        report["sides"] = analyze_sides(sides, ill)
+        report["sides"] = side_items
 
     image_id = None
     if consent and CONSENT_SAVE_DIR:          # 本機測試：存到資料夾，不進資料庫
@@ -486,6 +544,7 @@ def analyze(data: bytes, lighting="standard", age=None, gender=None, skin_type=N
                                         subject_info={"age": age, "gender": gender, "skin_type": skin_type})
     doc = {"lighting": lighting, "age": age, "gender": gender, "skin_type": skin_type, "device": pp["quality"]["device"],
            "source": source, "light_uneven": pp["quality"].get("light_uneven", False),
+           "side_scored": side_scored,
            "overall_score": report["overall_score"], "summary": report["summary"],
            "results": {k: {"severity": r["severity"], "raw": r["raw"], "count": r["count"], "source": r["source"],
                            "absolute": absolute(k, r)}

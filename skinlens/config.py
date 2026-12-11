@@ -16,6 +16,9 @@ ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD")
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434").rstrip("/")
 AGENT_MODEL = os.environ.get("AGENT_MODEL", "qwen3.5:4b")
 
+# 側臉算進分數 (預設關閉)：還要有 models/side_norms.json (scripts/build_side_norms.py 產生)
+SIDE_SCORE = os.environ.get("SIDE_SCORE") == "1"
+
 DATA_DIR = BASE_DIR / "data"
 UPLOAD_DIR = DATA_DIR / "uploads"        # 原始照片 (同意用於訓練者)
 PROC_DIR = DATA_DIR / "processed"        # 前處理後 (對齊/校色) 照片
