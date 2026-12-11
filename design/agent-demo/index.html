@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 小幫手模擬版 · SkinLens</title>
+<!--
+  給前端負責人看的模擬版：直接用瀏覽器打開，不用後端，回答都是寫好的假資料。
+  這個檔案不屬於正式網站。可以參考的部分：
+    CSS  「小幫手」那一段 (class 都以 ag- 開頭)
+    HTML #ag 那一塊
+    JS   「小幫手」那一段；正式版把 fakeApi() 換成 POST /api/agent/chat
+  其餘 (假網頁、上方控制列、JSON 區) 只是展示用。
+-->
+<style>
+/* 色票取自 design/web-prototype/src/css/styles.css */
+:root {
+  --bg: #f2f2f7; --surface: #fff; --label: #000; --label-2: rgba(60,60,67,.72); --sep: rgba(60,60,67,.2);
+  --fill: rgba(120,120,128,.12); --blue: #0088ff; --blue-fill: #0070d6; --link: #0066c4;
+  --warn-bg: #fff0ee; --warn-fg: #a80016; --warn-line: #ff3b30; --shadow: 0 8px 40px rgba(0,0,0,.2);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+}
+:root[data-theme="dark"] {
+  --bg: #000; --surface: #1c1c1e; --label: #fff; --label-2: rgba(235,235,245,.68); --sep: rgba(120,120,128,.4);
+  --fill: rgba(120,120,128,.28); --blue: #0091ff; --blue-fill: #0070d6; --link: #5cb8ff;
+  --warn-bg: #3a1214; --warn-fg: #ffb3ad; --shadow: 0 8px 40px rgba(0,0,0,.6);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--label); font: 16px/1.5 var(--font); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+/* ---------- 展示用外框 ---------- */
+.top { padding: 20px clamp(16px, 3vw, 32px) 12px; max-width: 1400px; margin: 0 auto; }
+h1 { margin: 0 0 4px; font-size: 22px; }
+.top > p { margin: 0 0 14px; color: var(--label-2); }
+.ctrl { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; }
+.ctrl > div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ctrl span { font-size: 14px; color: var(--label-2); margin-right: 4px; }
+.chip { min-height: 36px; padding: 4px 14px; border: 1px solid var(--sep); border-radius: 18px; background: var(--surface); font-size: 14px; }
+.chip[aria-pressed="true"] { background: var(--blue-fill); border-color: var(--blue-fill); color: #fff; }
+.main { max-width: 1400px; margin: 0 auto; padding: 0 clamp(16px, 3vw, 32px) 32px; }
+.stage { position: relative; overflow: hidden; height: 720px; border: 1px solid var(--sep); border-radius: 16px; background: var(--bg); container-type: inline-size; isolation: isolate; }
+.stage.phone { width: 390px; max-width: 100%; height: 780px; margin: 0 auto; border-radius: 36px; }
+.site { height: 100%; overflow: auto; padding: 24px 24px 120px; }
+.site-nav { display: flex; gap: 4px; align-items: center; margin-bottom: 28px; }
+.site-nav b { margin-right: auto; font-size: 18px; }
+.site a { color: var(--label); text-decoration: none; }
+.site-nav a, .tabs a { padding: 8px 14px; border-radius: 20px; font-size: 15px; }
+.site a[aria-current="page"] { color: var(--link); background: var(--fill); }
+.site h2 { font-size: 30px; margin: 0 0 8px; }
+.site .sub { color: var(--label-2); margin: 0 0 20px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.card { background: var(--surface); border-radius: 16px; padding: 16px; font-size: 15px; }
+.card b { display: block; font-size: 26px; font-variant-numeric: tabular-nums; }
+.cam { height: 440px; border-radius: 24px; background: #1c1c1e; display: grid; place-items: center; color: #fff; }
+.cam i { width: 180px; height: 240px; border: 3px dashed rgba(255,255,255,.6); border-radius: 50%; }
+.shutter { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); padding: 14px 40px; border-radius: 999px; background: var(--blue-fill); color: #fff; font-weight: 600; }
+.tabs { display: none; position: absolute; left: 16px; right: 16px; bottom: 12px; height: 64px; border-radius: 32px; background: var(--surface); border: 1px solid var(--sep); grid-template-columns: repeat(3, 1fr); align-items: center; text-align: center; padding: 0 6px; }
+.phone .tabs { display: grid; }
+.phone .site-nav a { display: none; }
+.stage[data-page="capture"] .tabs { display: none; }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; margin-top: 20px; }
+.note { background: var(--surface); border-radius: 16px; padding: 16px 20px; min-width: 0; }
+.note h2 { margin: 0 0 6px; font-size: 17px; }
+.note ul { margin: 0; padding-left: 20px; }
+.note pre { margin: 4px 0 12px; padding: 12px; border-radius: 10px; background: var(--fill); overflow: auto; max-height: 260px; font: 13px/1.5 ui-monospace, Consolas, monospace; }
+.note .k { font-size: 14px; color: var(--label-2); }
+
+/* ---------- 小幫手 (前端可參考這一段) ---------- */
+/* 模擬版用 absolute 貼在假網頁裡；正式版請改成 position: fixed。.phone 對應正式版的手機 media query。 */
+.ag-fab { position: absolute; z-index: 25; right: 20px; bottom: 20px; width: 56px; height: 56px; border: 0; border-radius: 50%; background: var(--blue-fill); color: #fff; display: grid; place-items: center; box-shadow: var(--shadow); transition: transform .15s; }
+.ag-fab:hover { transform: scale(1.06); }
+.ag-fab svg { width: 30px; height: 30px; }
+.phone .ag-fab { right: 16px; bottom: 88px; }                                   /* 避開底部選單 */
+.phone[data-page="capture"] .ag-fab { top: 16px; bottom: auto; }                /* 拍照時不擋快門 */
+.ag-panel { position: absolute; z-index: 26; right: 20px; bottom: 88px; width: 360px; height: min(560px, calc(100% - 108px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 20px; background: var(--surface); box-shadow: var(--shadow); animation: ag-in .2s ease-out; }
+.phone .ag-panel { left: 0; right: 0; bottom: 0; width: auto; height: 90%; border-radius: 24px 24px 0 0; }
+.phone .ag-fab[aria-expanded="true"] { display: none; }
+@keyframes ag-in { from { transform: translateY(16px); opacity: 0; } }
+.ag-head { display: flex; align-items: center; gap: 12px; padding: 12px 8px 12px 16px; background: var(--blue-fill); color: #fff; }
+.ag-head svg { width: 32px; height: 32px; flex: none; }
+.ag-head div { flex: 1; line-height: 1.3; }
+.ag-head strong { display: block; font-size: 17px; }
+.ag-head span { font-size: 13px; }
+.ag-x { width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: #fff; font-size: 20px; }
+.ag-head :focus-visible { outline-color: #fff; outline-offset: -4px; }
+.ag-log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.ag-msg { max-width: 86%; padding: 10px 14px; border-radius: 18px; white-space: pre-line; overflow-wrap: anywhere; background: var(--fill); align-self: flex-start; border-bottom-left-radius: 6px; }
+.ag-msg.me { align-self: flex-end; background: var(--blue-fill); color: #fff; border-radius: 18px 18px 6px 18px; }
+.ag-warn { padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--warn-line); background: var(--warn-bg); color: var(--warn-fg); font-weight: 600; }
+.ag-err { align-self: flex-start; color: var(--warn-fg); }
+.ag-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ag-act { min-height: 40px; padding: 8px 16px; border-radius: 20px; border: 1px solid var(--link); background: none; color: var(--link); font-size: 15px; text-decoration: none; text-align: left; }
+.ag-act:hover { background: var(--fill); }
+.ag-act.go { background: var(--blue-fill); border-color: var(--blue-fill); color: #fff; }
+.ag-dots { display: flex; gap: 5px; padding: 16px; }
+.ag-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--label-2); animation: ag-dot 1s infinite; }
+.ag-dots i:nth-child(2) { animation-delay: .15s; } .ag-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes ag-dot { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-6px); } }
+.ag-form { display: flex; gap: 8px; padding: 10px 12px 6px; border-top: 1px solid var(--sep); }
+.ag-form input { flex: 1; min-width: 0; min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: var(--fill); font-size: 16px; } /* 16px：小於這個值 iPhone 點輸入框會自動放大 */
+.ag-form input::placeholder { color: var(--label-2); }
+.ag-send { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--blue-fill); color: #fff; display: grid; place-items: center; }
+.ag-send:disabled { background: var(--fill); color: var(--label-2); cursor: default; }
+.ag-send svg { width: 22px; height: 22px; }
+.ag-foot { margin: 0; padding: 0 12px 10px; text-align: center; font-size: 12px; color: var(--label-2); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>AI 小幫手模擬版</h1>
+  <p>給前端負責人看功能和流程。回答是寫好的假資料，可以自己打字試，外觀可以重新設計。</p>
+  <div class="ctrl">
+    <div id="states"><span>狀態</span></div>
+    <div id="widths"><span>寬度</span></div>
+    <div id="themes"><span>深淺色</span></div>
+  </div>
+</header>
+
+<main class="main">
+  <div class="stage" id="stage" data-page="home">
+    <div class="site">
+      <nav class="site-nav" aria-label="假網頁選單"><b>SkinLens</b><a href="#home" data-p="home">分析</a><a href="#history" data-p="history">紀錄</a><a href="#report" data-p="report">報告</a></nav>
+      <div id="sitePage"></div>
+      <nav class="tabs" aria-label="假網頁底部選單"><a href="#home" data-p="home">分析</a><a href="#history" data-p="history">紀錄</a><a href="#report" data-p="report">報告</a></nav>
+    </div>
+
+    <!-- 小幫手 (前端可參考這一段) -->
+    <div id="ag">
+      <section class="ag-panel" id="agPanel" role="dialog" aria-label="SkinLens 小幫手" hidden>
+        <div class="ag-head">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12 3C6.8 3 3 6.5 3 11s3.8 8 9 8h8a1 1 0 0 0 1-1v-7c0-4.500-3.800-8-9-8zM8.500 8.500a1.300 1.300 0 1 1 0 2.600 1.300 1.300 0 0 1 0-2.600zm7 0a1.300 1.300 0 1 1 0 2.600 1.300 1.300 0 0 1 0-2.600zM8 12.800h8a4 4 0 0 1-8 0z"/></svg>
+          <div><strong>SkinLens 小幫手</strong><span>膚況、網站操作都可以問</span></div>
+          <button class="ag-x" id="agClose" type="button" aria-label="關閉小幫手">✕</button>
+        </div>
+        <div class="ag-log" id="agLog" role="log" aria-live="polite" tabindex="0" aria-label="對話"></div>
+        <form class="ag-form" id="agForm">
+          <input id="agInput" maxlength="500" autocomplete="off" placeholder="輸入你的問題" aria-label="輸入你的問題">
+          <button class="ag-send" id="agSend" type="submit" aria-label="送出" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+        </form>
+        <p class="ag-foot">僅供參考，不是醫療診斷</p>
+      </section>
+      <button class="ag-fab" id="agFab" type="button" aria-label="打開小幫手" aria-expanded="false" aria-controls="agPanel">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12 3C6.8 3 3 6.5 3 11s3.8 8 9 8h8a1 1 0 0 0 1-1v-7c0-4.500-3.800-8-9-8zM8.500 8.500a1.300 1.300 0 1 1 0 2.600 1.300 1.300 0 0 1 0-2.600zm7 0a1.300 1.300 0 1 1 0 2.600 1.300 1.300 0 0 1 0-2.600zM8 12.800h8a4 4 0 0 1-8 0z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="notes">
+    <section class="note">
+      <h2>要保留的行為</h2>
+      <ul>
+        <li>換頁時對話還在，重新整理才清空；登出時也要清空</li>
+        <li>手機上不蓋住底部選單，拍照時不擋快門</li>
+        <li>「僅供參考，不是醫療診斷」一直看得到</li>
+        <li>就醫提醒要比一般回答明顯</li>
+        <li>小幫手壞掉時，網站其他功能照常</li>
+        <li>注音選字按 Enter 時不能送出</li>
+        <li>回答用純文字顯示，不要當 HTML</li>
+      </ul>
+    </section>
+    <section class="note">
+      <h2>可以自由設計</h2>
+      <ul>
+        <li>顏色、大小、位置、圖示、動畫</li>
+        <li>名稱、招呼語、預設問題的文字</li>
+        <li>等待中的樣子</li>
+      </ul>
+      <h2 style="margin-top:14px">接 API 的地方</h2>
+      <p style="margin:0">只有一個：<code>POST /api/agent/chat</code>。「這一題的 API 資料」是實際會送出和收到的內容。正式說明之後會放在 <code>docs/規則.md</code> 最下面。</p>
+    </section>
+    <section class="note">
+      <h2>這一題的 API 資料</h2>
+      <div class="k">送出</div><pre id="jReq" tabindex="0">(還沒問問題)</pre>
+      <div class="k" id="jCode">收到</div><pre id="jRes" tabindex="0">(還沒問問題)</pre>
+    </section>
+  </div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  /* ========== 假資料 ========== */
+  var REPORT = {
+    overall_score: 60,
+    indicators: [
+      { key: "spots", name: "斑點", score: 64, level: 1 }, { key: "wrinkles", name: "皺紋", score: 78, level: 1 },
+      { key: "texture", name: "紋理", score: 74, level: 1 }, { key: "pores", name: "毛孔", score: 30, level: 3 },
+      { key: "brown_spots", name: "棕色斑", score: 68, level: 1 }, { key: "red_areas", name: "紅色區", score: 46, level: 2 }
+    ],
+    "//": "這裡只列出部分欄位，正式版送 /api/analyze 的完整回傳 (不含圖片和 save_token)"
+  };
+  var GO = { capture: { label: "前往拍照", href: "#capture" }, history: { label: "看我的紀錄", href: "#history" }, report: { label: "看我的報告", href: "#report" } };
+  function reply(answer, links, warning) { return { answer: answer, warning: warning || null, links: links || [] }; }
+
+  function fakeAnswer(q, has) {
+    if (/流血|變大|化膿|發燒/.test(q)) return reply("會變大或流血的斑點，我沒辦法從照片判斷是什麼。看診前先不要自己擠或擦藥。", [], "這種情況請盡快看皮膚科醫師。");
+    if (/被存|會存|留下|隱私/.test(q)) return reply("沒按儲存的話，照片和分數都不會留下。\n登入後按了儲存，才會存進你的紀錄，之後也可以自己刪掉。");
+    if (/怎麼拍|拍照|比較準/.test(q)) return reply("先洗臉擦乾，等 10 分鐘左右。\n素顏、把頭髮撥開，關掉美顏。\n面向窗戶，手機和眼睛同高就可以了。", [GO.capture]);
+    if (/紀錄|進步|以前/.test(q)) return reply("在「紀錄」頁可以看以前的結果，也可以挑兩筆來比。要用同一支手機、差不多的光線拍，比起來才準。", [GO.history]);
+    if (/分數怎麼看|分數越高/.test(q)) return reply("分數是 0 到 100，越高越好。\n優良、輕微、中等、明顯、嚴重，每 20 分一級。");
+    if (/網站|怎麼用|怎麼操作/.test(q)) return reply("先拍照或上傳一張正面照，等分析完就會看到六項分數和建議。想留紀錄的話，登入後再按儲存。", [GO.capture]);
+    if (/毛孔/.test(q)) return has ? reply("你的毛孔是 30 分，不過不用太緊張，手機拍毛孔通常會偏低，這項只能當參考。\n平常溫和洗臉，用不容易長粉刺的保養品就好。") : reply("毛孔跟出油、粉刺有關。你還沒有分析結果，先拍一張我才知道你的狀況。", [GO.capture]);
+    if (/改善|變好|泛紅|紅色|痘|保養|皮膚怎麼樣/.test(q)) return has ? reply("先處理泛紅，你的紅色區是 46 分，最需要注意。\n1. 溫和洗臉，加強保濕。\n2. 每天擦防曬。\n3. A 醇和酸類先停，等不紅了再說。\n持續 8 到 12 週，再用同一支手機拍一次。", [GO.report]) : reply("你還沒有分析結果，我還不知道你的狀況。先拍一張，我再跟你說該從哪裡開始。", [GO.capture]);
+    return reply("這個我幫不上忙，我只能回答膚況和這個網站的問題。");
+  }
+  // 正式版：fetch("/api/agent/chat", { method: "POST", credentials: "include", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body) })
+  function fakeApi(body) {
+    return new Promise(function (ok) {
+      if (mode === "wait") return;                                   // 停在「回答中」
+      setTimeout(function () {
+        if (mode === "down") ok({ code: 503, data: { error: "小幫手還沒啟動，請稍後再試。" } });
+        else ok({ code: 200, data: fakeAnswer(body.question, !!body.report) });
+      }, instant ? 0 : 1200);
+    });
+  }
+
+  /* ========== 小幫手 ========== */
+  var log = $("agLog"), input = $("agInput"), busy = false, talk = [], run = 0;
+
+  function setOpen(o) {
+    $("agPanel").hidden = !o;
+    $("agFab").setAttribute("aria-expanded", String(o));
+    $("agFab").setAttribute("aria-label", o ? "關閉小幫手" : "打開小幫手");
+    if (o) log.scrollTop = log.scrollHeight;
+  }
+  function syncSend() { $("agSend").disabled = busy || !input.value.trim(); }
+  function add(node) { log.appendChild(node); log.scrollTop = log.scrollHeight; return node; }
+
+  function greet() {
+    log.textContent = "";
+    add(el("div", "ag-msg", hasReport ? "你的分析好了，想先了解哪一項？" : "嗨，有什麼想問的？"));
+    var acts = add(el("div", "ag-acts"));
+    (hasReport ? ["我該先改善什麼？", "毛孔分數低很糟嗎？", "分數怎麼看？"] : ["這個網站怎麼用？", "怎麼拍比較準？", "照片會被存嗎？"]).forEach(function (q) {
+      var b = el("button", "ag-act", q); b.type = "button";
+      b.onclick = function () { ask(q); };
+      acts.appendChild(b);
+    });
+  }
+
+  function ask(q, retry) {
+    if (busy) return;
+    busy = true; syncSend();
+    if (!retry) add(el("div", "ag-msg me", q));
+    var dots = el("div", "ag-msg ag-dots"); dots.setAttribute("aria-label", "回答中");
+    for (var i = 0; i < 3; i++) dots.appendChild(el("i"));
+    add(dots);
+    var body = { question: q, page: page, history: talk.slice(-6) };
+    if (hasReport) body.report = REPORT;
+    $("jReq").textContent = JSON.stringify(body, null, 2); $("jCode").textContent = "收到"; $("jRes").textContent = "(等待中)";
+    var mine = ++run;
+    fakeApi(body).then(function (r) {
+      if (mine !== run) return;                                      // 已經清空或切換，舊回答不要顯示
+      dots.remove(); busy = false; syncSend();
+      $("jCode").textContent = "收到 (" + r.code + ")"; $("jRes").textContent = JSON.stringify(r.data, null, 2);
+      if (r.code !== 200) {
+        var box = add(el("div", "ag-err", r.data.error)), acts = el("div", "ag-acts"), again = el("button", "ag-act", "再試一次");
+        again.type = "button"; again.style.marginTop = "8px";
+        again.onclick = function () { if (busy) return; box.remove(); if (mode === "down") mode = hasReport ? "report" : "none"; ask(q, true); };
+        acts.appendChild(again); box.appendChild(acts); log.scrollTop = log.scrollHeight;
+        return;
+      }
+      talk.push({ role: "user", content: q }, { role: "assistant", content: r.data.answer });
+      if (r.data.warning) { var w = el("div", "ag-warn", r.data.warning); w.setAttribute("role", "alert"); add(w); }
+      add(el("div", "ag-msg", r.data.answer));
+      if (r.data.links.length) {
+        var links = el("div", "ag-acts");
+        r.data.links.forEach(function (l) { var a = el("a", "ag-act go", l.label); a.href = l.href; links.appendChild(a); });
+        add(links);
+      }
+    });
+  }
+
+  $("agFab").onclick = function () { var o = $("agPanel").hidden; setOpen(o); if (o && !phone) input.focus(); };
+  $("agClose").onclick = function () { setOpen(false); $("agFab").focus(); };
+  $("agPanel").addEventListener("keydown", function (e) { if (e.key === "Escape" && !e.isComposing) $("agClose").click(); });
+  input.addEventListener("input", syncSend);
+  input.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.isComposing || e.keyCode === 229)) e.preventDefault(); }); // 注音選字的 Enter 不送出
+  $("agForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var q = input.value.trim();
+    if (!q || busy) return;
+    input.value = ""; ask(q);
+  });
+
+  /* ========== 假網頁與控制列 (只是展示用) ========== */
+  var mode = "none", hasReport = false, page = "home", phone = false, dark = false, instant = false;
+
+  function go(p) {
+    page = p; $("stage").dataset.page = p;
+    document.querySelectorAll("[data-p]").forEach(function (a) { if (a.dataset.p === p) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    var box = $("sitePage"); box.textContent = "";
+    var T = { home: ["看懂你的膚況", "拍一張照片，分析六項膚況。"], history: ["我的紀錄", "這裡是假網頁，用來看換頁後對話還在不在。"], report: ["你的膚況總覽", hasReport ? "整體 60 分" : "還沒有分析結果"], capture: ["拍照", "小幫手的按鈕移到右上角，不擋快門。"] }[p];
+    box.appendChild(el("h2", "", T[0])); box.appendChild(el("p", "sub", T[1]));
+    if (p === "capture") { var c = el("div", "cam"); c.appendChild(el("i")); box.appendChild(c); box.appendChild(el("div", "shutter", "拍照")); }
+    if (p === "report" && hasReport) { var g = el("div", "cards"); REPORT.indicators.forEach(function (d) { var k = el("div", "card", d.name); k.prepend(el("b", "", d.score)); g.appendChild(k); }); box.appendChild(g); }
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest("a[href^='#']"); if (!a) return;
+    e.preventDefault(); go(a.getAttribute("href").slice(1));
+    if (phone && a.closest("#ag")) setOpen(false);                   // 手機上視窗幾乎滿版，跳頁時先收起來，對話保留
+  });
+
+  var STATES = [["none", "還沒分析"], ["report", "已有報告"], ["wait", "回答中"], ["link", "附前往按鈕"], ["warn", "需要就醫"], ["down", "小幫手沒啟動"]];
+  var demoQ = { wait: "我該先改善什麼？", link: "怎麼拍比較準？", warn: "我有一顆痣最近變大，還會流血", down: "怎麼拍比較準？" };
+  function setState(s) {
+    mode = s; hasReport = s === "report" || s === "wait"; run++; busy = false; talk = []; input.value = ""; syncSend();
+    $("jReq").textContent = $("jRes").textContent = "(還沒問問題)"; $("jCode").textContent = "收到";
+    go(hasReport ? "report" : "home"); greet(); setOpen(true);
+    if (demoQ[s]) ask(demoQ[s]);
+    paint();
+  }
+  var groups = [];
+  function group(id, items, cur, pick) {
+    var bs = items.map(function (it) { var b = el("button", "chip", it[1]); b.type = "button"; b.onclick = function () { pick(it[0]); paint(); }; $(id).appendChild(b); return [b, it[0]]; });
+    groups.push(function () { bs.forEach(function (x) { x[0].setAttribute("aria-pressed", String(x[1] === cur())); }); });
+  }
+  var picked = "none";
+  group("states", STATES, function () { return picked; }, function (s) { picked = s; setState(s); });
+  group("widths", [[false, "電腦"], [true, "手機"]], function () { return phone; }, function (v) { phone = v; });
+  group("themes", [[false, "淺色"], [true, "深色"]], function () { return dark; }, function (v) { dark = v; });
+  function paint() {
+    $("stage").classList.toggle("phone", phone);
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    groups.forEach(function (f) { f(); });
+    log.scrollTop = log.scrollHeight;
+  }
+
+  // 可以用網址直接開到某個狀態：index.html?state=warn&phone=1&dark=1
+  var qs = new URLSearchParams(location.search);
+  phone = qs.has("phone") ? qs.get("phone") === "1" : innerWidth < 640; dark = qs.get("dark") === "1"; instant = qs.get("instant") === "1";
+  if (STATES.some(function (s) { return s[0] === qs.get("state"); })) picked = qs.get("state");
+  setState(picked);
+  if (qs.get("page") === "capture") { go("capture"); if (qs.get("open") === "0") setOpen(false); }
+})();
+</script>
+</body>
+</html>
