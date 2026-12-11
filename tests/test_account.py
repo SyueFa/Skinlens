@@ -112,8 +112,8 @@ def test_avatar():
 
 
 def _face():
-    import glob
-    return sorted(glob.glob(r"D:/code/visia/data/processed/*.jpg"))[0]
+    from faces import face_photos
+    return face_photos()[0]
 
 
 def _analyze_and_save(c, **form):
@@ -137,6 +137,7 @@ def test_history_fields_for_prototype():
 def test_save_rules():
     """存檔規則：分析時什麼都不存；按「存到我的紀錄」才存 (含原圖、去 EXIF)；簽章、會員、照片都要對得上；重按只存一筆。"""
     from skinlens.db import analyses as A
+    from faces import face_photos
     face = _face()
     anon = app.test_client()
     d = anon.post("/api/analyze", data={"file": (open(face, "rb"), "face.jpg")}).get_json()
@@ -149,7 +150,7 @@ def test_save_rules():
     tok = d["save_token"]
     save = lambda cl, t=tok, f=face: cl.post("/api/history", data={"token": t, "file": (open(f, "rb"), "face.jpg")})
     assert save(c, tok[:-3] + "abc").status_code == 400                                   # 簽章被改
-    assert save(c, f=sorted(__import__("glob").glob(r"D:/code/visia/data/processed/*.jpg"))[1]).status_code == 400   # 換了照片
+    assert save(c, f=face_photos()[1]).status_code == 400   # 換了照片
     other, _, _ = _client()
     assert save(other).status_code == 403                                                  # 別的會員拿去存
     assert anon.post("/api/history", data={"token": tok}).status_code == 401              # 沒登入

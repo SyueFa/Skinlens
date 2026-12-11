@@ -2,7 +2,6 @@
 這裡照前端 src/js/api/flask.js 送出的請求格式，把它用到的每一支 API 都走一遍，
 再檢查回應有前端 (flask.js 轉換 + contract.js 驗證) 需要的欄位與範圍。
 執行：.venv/Scripts/python.exe -m pytest -q tests/test_frontend.py"""
-import glob
 import io
 import json
 import re
@@ -17,11 +16,12 @@ import pytest  # noqa: E402
 from PIL import Image  # noqa: E402
 from skinlens import create_app  # noqa: E402
 from skinlens.db import users, analyses  # noqa: E402
+from faces import face_photos  # noqa: E402
 from skinlens.routes.pages import FRONTEND  # noqa: E402
 
 app = create_app()
 app.testing = True
-FACE = sorted(glob.glob(str(Path(__file__).resolve().parent.parent / "data" / "processed" / "*.jpg")))
+FACE = face_photos()
 KEYS = ["spots", "wrinkles", "texture", "pores", "brown_spots", "red_areas"]
 
 
@@ -128,7 +128,6 @@ def test_contact():
     contacts.delete_one({"_id": row["_id"]})
 
 
-@pytest.mark.skipif(not FACE, reason="沒有 data/processed 的臉部照片")
 def test_analyze_save_history_delete():
     c = app.test_client()
     email = f"fe-{uuid.uuid4().hex[:8]}@test.local"
