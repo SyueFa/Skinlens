@@ -25,7 +25,7 @@
     S.user = SL.contract.user(raw);
     if ((S.user && S.user.id) !== prev) {
       S.savedId = null; S.savedRecordId = null; S.pick = [];
-      if (prev) { if (S.photo && S.photo.url) URL.revokeObjectURL(S.photo.url); S.analysis = null; S.photo = null; if (SL.api.reset) SL.api.reset(); }
+      if (prev) { if (SL.agent) SL.agent.reset(); if (S.photo && S.photo.url) URL.revokeObjectURL(S.photo.url); S.analysis = null; S.photo = null; if (SL.api.reset) SL.api.reset(); }
       SL.views.history.invalidate();
     }
     sync();
