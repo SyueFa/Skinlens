@@ -1,18 +1,20 @@
 """端對端測試：用 Flask test client 跑過所有頁面與 API。使用獨立的測試資料庫，不影響正式資料。
 執行：uv run python -m pytest -q tests  (或 uv run python tests/test_app.py)"""
-import os, sys, glob, io
+import os, sys, io
 from pathlib import Path
 from PIL import Image as PILImage
 os.environ["MONGO_DB"] = "skinlens_test"
 os.environ["ADMIN_EMAIL"] = "admin@test.local"
 os.environ["ADMIN_PASSWORD"] = "admin-pass-123"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from skinlens.db import client
 client.drop_database("skinlens_test")
 from skinlens import create_app
+from faces import face_photos
 
-FACE = sorted(glob.glob(r"D:/code/visia/data/processed/*.jpg"))[0]
+FACE = face_photos()[0]
 app = create_app()
 app.testing = True
 
@@ -49,8 +51,8 @@ def run():
     check(d["analysis_id"] is None and d["saved_to_history"] is False, "未登入未同意 → 不存")
     w = next(i for i in d["indicators"] if i["key"] == "wrinkles")
     from skinlens.analysis import wrinkle_seg
-    expect = "ai_seg" if wrinkle_seg.available() else "model"
-    check(w["source"] == expect, f"皺紋計分來源 = {expect} ({w['source']})")
+    expect = ("ai_seg",) if wrinkle_seg.available() else ("model", "heuristic")      # 沒有 AI 模型檔時退回傳統演算法
+    check(w["source"] in expect, f"皺紋計分來源 = {expect} ({w['source']})")
     check(w["source"] != "ai_seg" or w["overlay"].startswith("data:image/jpeg"), "AI 皺紋線標示圖")
     check(not d["notices"] and not any(i["experimental"] for i in d["indicators"]), "一般光源沒有實驗性提示")
     r = c.post("/api/analyze", data={"file": (open(FACE, "rb"), "face.jpg"), "lighting": "uv"})

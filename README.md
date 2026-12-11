@@ -19,19 +19,50 @@
 
 ## 快速開始
 
-需要：[uv](https://docs.astral.sh/uv/)、MongoDB Community Server (本機 `mongodb://localhost:27017`)。
+Windows、macOS (Apple 晶片，macOS 14 以上)、Linux 都可以在自己的電腦上執行。
+
+### 1. 先安裝兩個程式
+
+| | Windows | macOS | Linux |
+|---|---|---|---|
+| [uv](https://docs.astral.sh/uv/) (會自動安裝 Python 3.12) | `winget install astral-sh.uv` | `brew install uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+| [MongoDB](https://www.mongodb.com/docs/manual/installation/) (資料庫) | `winget install MongoDB.Server` | `brew tap mongodb/brew`<br>`brew install mongodb-community`<br>`brew services start mongodb-community` | 照[官方說明](https://www.mongodb.com/docs/manual/administration/install-on-linux/)安裝，或用 Docker：<br>`docker run -d -p 27017:27017 mongo` |
+
+裝完重新開一個終端機。不想安裝 MongoDB，可以用免費的 [MongoDB Atlas](https://www.mongodb.com/atlas)，把連線字串填到 `.env` 的 `MONGO_URI`。
+
+### 2. 下載專案並啟動
 
 ```bash
-uv sync                                   # 建立 .venv 並安裝套件 (Python 3.12)
-cp .env.example .env                      # 修改 SECRET_KEY、管理員帳密
-uv run python scripts/download_models.py  # 下載 MediaPipe 臉部模型 (3.7MB) 與前端拍照引導用的網頁版 (約 19MB，不進 git)
-uv run python app.py                      # → http://localhost:5000 (前端 + API 同一個網址)
+git clone https://github.com/SyueFa/Skinlens.git
+cd Skinlens
+uv run python scripts/setup.py    # 只要做一次：安裝套件、建立 .env、下載臉部模型、檢查環境
+uv run python app.py              # 打開 http://localhost:5000
 ```
 
-AI 模型檔 (`models/wrinkle_seg.onnx`、`models/acne_seg.onnx`) 不進 git，`download_models.py` 也不會下載，要另外取得後放進 `models/`；沒有時皺紋退回 Frangi 傳統演算法、痘痘改用演算法偵測 (準確度較低，見「準確度」)。
+第一次會下載套件，需要幾分鐘。`setup.py` 會列出每一項有沒有準備好：`[OK]` 是好了，`[--]` 是可以不裝，`[!!]` 是一定要處理。
+之後每次只要執行 `uv run python app.py`，按 `Ctrl+C` 關閉。
 
-`.env` 的 `ADMIN_EMAIL` / `ADMIN_PASSWORD` 會在啟動時自動建立管理員帳號 (後台只有 API：`/api/admin/*`，例如聯絡表單訊息 `GET /api/admin/contacts`)。
-更新校準檔 (`models/*.json`) 後要重新啟動。
+### 3. 選用功能
+
+沒有這些也能用，只是功能少一點：
+
+| 功能 | 怎麼加 | 沒有時 |
+|---|---|---|
+| 皺紋、痘痘 AI 模型 | 把 `wrinkle_seg.onnx`、`acne_seg.onnx` 放進 `models/`，重新啟動 (檔案不在 git 裡，要另外取得) | 改用傳統演算法，準確度較低 |
+| AI 小幫手 | 安裝 [Ollama](https://ollama.com)，執行 `ollama pull qwen3.5:4b` (約 3.4 GB) | 小幫手不能用，其他功能照常 |
+
+### 遇到問題
+
+| 情況 | 處理 |
+|---|---|
+| 連不上 MongoDB | 確認 MongoDB 有啟動。Windows：「服務」裡的 MongoDB Server；macOS：`brew services start mongodb-community` |
+| 5000 埠被占用 (macOS 的 AirPlay 會用到) | 在 `.env` 加一行 `PORT=5001`，改開 http://localhost:5001。這個設定會讓同一個網路的其他裝置也連得到 |
+| 出現「應用程式控制原則已封鎖此檔案」 | Windows 11 的智慧型應用程式控制擋住 Python 套件，要到「Windows 安全性 → 應用程式與瀏覽器控制」關閉。**關閉後可能要重灌 Windows 才能再打開**，請自己評估 |
+| Linux 出現 `libGL.so.1` 找不到 | `sudo apt install libgl1 libglib2.0-0` |
+| 終端機顯示 `uv` 找不到 | 關掉終端機重新開 |
+
+設定都在 `.env` (不進 git)。`ADMIN_EMAIL` / `ADMIN_PASSWORD` 會在啟動時自動建立管理員帳號 (後台只有 API：`/api/admin/*`，例如聯絡表單訊息 `GET /api/admin/contacts`)。
+更新 `.env` 或校準檔 (`models/*.json`) 後要重新啟動。
 
 ### 用手機測試拍照流程
 
@@ -41,8 +72,10 @@ AI 模型檔 (`models/wrinkle_seg.onnx`、`models/acne_seg.onnx`) 不進 git，`
 mkdir -p data/certs
 openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=skinlens" \
     -keyout data/certs/key.pem -out data/certs/cert.pem        # 只要做一次 (一年有效)
-HTTPS=1 uv run python app.py                                    # → 手機開 https://<電腦的區網 IP>:5000
 ```
+
+接著在 `.env` 加一行 `HTTPS=1`，執行 `uv run python app.py`，手機開 `https://<電腦的區網 IP>:5000`。測完把那一行刪掉。
+Windows 沒有 `openssl` 的話，用安裝 Git 時附的 Git Bash 執行上面的指令。
 
 手機和電腦要在同一個 Wi-Fi；第一次開會出現「不安全」警告，按「繼續前往」。這個模式會關掉除錯模式，
 勾選「同意」的照片存到 `informations/capture_<時間>/` (每張連拍、睜眼影格、側臉與分數)，不進資料庫，方便比較穩定度。
@@ -76,7 +109,9 @@ skinlens/
   routes/
     pages.py                   提供前端 (design/web-prototype/src) 的首頁與 css / js / icons
     api.py                     分析、歷史紀錄、聯絡表單、知識庫 API
+    agent.py                   AI 小幫手 API
     admin.py                   後台 API (統計、標註、訓練、匯出、聯絡表單訊息)
+  agent/                       AI 小幫手：整理要給模型的資料、呼叫 Ollama、網站操作說明 (help.md)
   services/
     analyzer.py                分析流程：前處理 → 指標 → (模型校正) → 連拍合併 → 族群常模 → 報告
     trainer.py                 Gradient Boosting 訓練 / 預測
@@ -91,7 +126,8 @@ skinlens/
 design/web-prototype/src/       前端 (index.html、css、js/views 各畫面、js/api/flask.js 接後端)
     js/views/capture.js        網頁拍照流程 (語音、嗶聲、震動提示、睜眼影格、閉眼連拍、側臉)
 scripts/
-  download_models.py           下載 MediaPipe 臉部模型 + 前端拍照引導的網頁版 MediaPipe (新電腦安裝時要跑)
+  setup.py                     新電腦第一次執行前要跑：建立 .env、下載臉部模型、檢查環境
+  download_models.py           下載 MediaPipe 臉部模型 + 前端拍照引導的網頁版 MediaPipe (setup.py 會執行)
   import_ffhq_wrinkle.py       匯入 FFHQ-Wrinkle 人工皺紋標註
   import_kaggle_skin.py        匯入 Kaggle 人工評分 (毛孔、紅色區、斑點、紋理)
   import_folder.py             批次匯入照片 + labels.csv
@@ -429,7 +465,7 @@ uv run --extra train python scripts/calibrate_advice.py --workers 12
 ## 測試
 
 ```bash
-uv run pytest -q    # 使用獨立的 skinlens_test 資料庫，跑過所有頁面與 API
+uv run pytest -q    # 使用獨立的 skinlens_test 資料庫，跑過所有頁面與 API (要先啟動 MongoDB)
 ```
 
 ## 開發流程
