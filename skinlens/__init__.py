@@ -8,6 +8,7 @@ from .auth import bp as auth_bp, load_current_user, ensure_admin
 from .routes.pages import bp as pages_bp
 from .routes.api import bp as api_bp
 from .routes.admin import bp as admin_bp
+from .routes.agent import bp as agent_bp
 
 
 def create_app():
@@ -26,7 +27,7 @@ def create_app():
     ensure_admin()
 
     app.before_request(load_current_user)
-    for bp in (pages_bp, auth_bp, api_bp, admin_bp):
+    for bp in (pages_bp, auth_bp, api_bp, admin_bp, agent_bp):
         app.register_blueprint(bp)
 
     @app.errorhandler(HTTPException)
