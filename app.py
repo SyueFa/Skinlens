@@ -8,6 +8,7 @@
 雲端部署 (Render)：同一個指令，PORT 由平台提供
 """
 import os
+import threading
 from pathlib import Path
 
 if os.environ.get("HTTPS") == "1":
@@ -19,6 +20,8 @@ from skinlens import create_app
 app = create_app()
 
 if __name__ == "__main__":
+    from skinlens.agent.chat import warm_up
+    threading.Thread(target=warm_up, daemon=True).start()      # 先載入 AI 小幫手的模型，第一題才不用等
     port = int(os.environ.get("PORT", 5000))
     if os.environ.get("HTTPS") == "1":
         certs = Path(__file__).resolve().parent / "data" / "certs"
