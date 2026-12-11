@@ -95,15 +95,15 @@ scripts/
   import_ffhq_wrinkle.py       匯入 FFHQ-Wrinkle 人工皺紋標註
   import_kaggle_skin.py        匯入 Kaggle 人工評分 (毛孔、紅色區、斑點、紋理)
   import_folder.py             批次匯入照片 + labels.csv
-  calibrate_full.py            用全部 FFHQ (約 4 萬張) 重新校準所有族群校準 + 族群常模 (GPU)
-  calibrate_advice.py          用全部 FFHQ 重算個人化建議的門檻 → models/advice_calib.json (GPU)
+  calibrate_full.py            用全部 FFHQ (約 4 萬張) 重新校準所有族群校準 + 族群常模
+  calibrate_advice.py          用全部 FFHQ 重算個人化建議的門檻 → models/advice_calib.json
   fit_chromophore.py           估計黑色素 / 血紅素方向 → models/chromophore.json
   fit_color_ref.py             估計校色參考色 (眼白本身略帶黃紅) → models/color_ref.json
   eval_color_norm.py           校色評估 (合成燈光 / 手機色偏後能不能校回同一個顏色)
   reextract_features.py        演算法改動後重新計算全部特徵 (--workers 多程序平行)
   compare_features.py          新特徵的對照實驗 (重複 10 次分組)
   prepare_wrinkle_seg.py       皺紋分割資料準備 (轉到臉部座標、切分)
-  train_wrinkle_seg.py         U-Net 皺紋分割訓練與評分 (GPU)
+  train_wrinkle_seg.py         U-Net 皺紋分割訓練與評分
   export_wrinkle_onnx.py       U-Net 轉成 ONNX 給網站用 → models/wrinkle_seg.onnx
   eval_wrinkle_score.py        皺紋分數準確度比較 (AI 分割 vs. 分數模型 vs. 基準線)
   prepare_acne.py              痘痘偵測資料準備 (ACNE04 照片 + Acne04-v2 逐顆標註)
@@ -340,15 +340,15 @@ VISIA 會和同性別、同年齡、同膚色的臨床資料庫比，給「百�
 - **不分膚色**：沒校準的照片量 ITA° 受曝光影響太大 (暖光室內的淺膚色會量成「深」)，分錯組就比錯對象；
   ITA° 仍會計算並記錄 (`quality.skin_tone`)，之後有可靠的量法再加
 
-演算法、校準曲線或校正模型改了以後，嚴重度會變，要重跑 `SKINLENS_DEVICE=cuda uv run --extra train python scripts/calibrate_full.py --workers 12` (重新校準並重算常模)
-(49,800 張約 2.5 小時，16 核心)，再跑 `scripts/calibrate_advice.py --workers 12` 重算個人化建議的門檻 (約 1.5 小時)。
+演算法、校準曲線或校正模型改了以後，嚴重度會變，要重跑 `uv run --extra train python scripts/calibrate_full.py --workers 12` (重新校準並重算常模)，
+再跑 `scripts/calibrate_advice.py --workers 12` 重算個人化建議的門檻。
 
-### 皺紋分割 (U-Net，RTX 5090)
+### 皺紋分割 (U-Net)
 
 讓模型直接看照片「畫出皺紋線」，再和 FFHQ-Wrinkle 的人工遮罩 (皺紋線 = 255) 逐像素對答案。
 
 - 資料：1,000 張照片與遮罩都轉到前處理後的臉部座標 (`scripts/prepare_wrinkle_seg.py`)，固定切成 train 800 / val 100 / test 100
-- 模型：U-Net + ResNet34 編碼器 (ImageNet 預訓練)，Dice + BCE 損失，bf16 混合精度，60 回合約 11 分鐘 (`scripts/train_wrinkle_seg.py`)
+- 模型：U-Net + ResNet34 編碼器 (ImageNet 預訓練)，Dice + BCE 損失，60 回合 (`scripts/train_wrinkle_seg.py`)
 - 只用 val 挑最佳回合與門檻值，test 只在最後評分一次
 
 | 測試組 100 張 | Dice | IoU | 容許 2px Dice | 召回率 (容許 2px) | 皺紋量相關 r |
@@ -399,7 +399,7 @@ uv run --extra train python scripts/train_wrinkle_seg.py --init models/wrinkle_s
 uv run --extra train python scripts/export_wrinkle_onnx.py --tag pretrain10k   # → wrinkle_seg_pretrain10k.onnx / .json
 ```
 
-訓練環境：`uv sync --extra train` 會安裝 CUDA 12.8 版 PyTorch (RTX 5090 / Blackwell 需要 12.8 以上)；網站本身不需要 PyTorch，`requirements.txt` 也不含。
+訓練環境：`uv sync --extra train` 會安裝 PyTorch；網站本身不需要 PyTorch，`requirements.txt` 也不含。
 
 ### 重建資料 (新電腦)
 
@@ -418,10 +418,10 @@ uv run python scripts/prepare_acne.py
 uv run --extra train python scripts/train_acne_seg.py
 uv run --extra train python scripts/export_acne_onnx.py
 uv run python scripts/reextract_features.py --workers 16   # 特徵計算幾乎都是 CPU，多核心約快 10 倍 (1,195 張約 3 分鐘)
-# 族群校準 + 族群常模 (FFHQ images1024 放在 datasets/ffhq_images1024；RTX 5090 + 12 程序約 1.5 小時，系統記憶體約用 40 GB)
-SKINLENS_DEVICE=cuda uv run --extra train python scripts/calibrate_full.py --workers 12
+# 族群校準 + 族群常模 (FFHQ images1024 放在 datasets/ffhq_images1024；系統記憶體約用 40 GB)
+uv run --extra train python scripts/calibrate_full.py --workers 12
 # 個人化建議的門檻 (同一批照片的第 75 百分位)
-SKINLENS_DEVICE=cuda uv run --extra train python scripts/calibrate_advice.py --workers 12
+uv run --extra train python scripts/calibrate_advice.py --workers 12
 ```
 
 資料集授權：FFHQ-Wrinkle 為 CC BY-NC-SA 4.0 (禁止商業用途)；Kaggle 資料集頁面未標示授權，僅用於非商業課堂作品。
