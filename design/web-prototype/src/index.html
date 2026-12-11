@@ -30,6 +30,7 @@
     <button class="circle glass press" id="menuBtn" aria-label="更多" aria-expanded="false" aria-controls="menu"><span class="more" aria-hidden="true"><i></i><i></i><i></i></span></button>
     <div class="menu glass strong" id="menu" role="group" aria-label="更多">
       <div class="m-sec"><span class="m-label" id="themeLabel">外觀</span><div class="seg" id="themeSeg" role="group" aria-labelledby="themeLabel"><span class="thumb" aria-hidden="true"></span><button type="button" aria-pressed="true" data-k="auto">系統</button><button type="button" aria-pressed="false" data-k="light">淺色</button><button type="button" aria-pressed="false" data-k="dark">深色</button></div></div>
+      <button class="m-item m-motion" id="pause" type="button" aria-pressed="false"><span class="g" aria-hidden="true"><i></i><i></i></span><span class="m-txt">暫停背景動畫</span></button>
       <button class="m-item" id="resetBtn" type="button">重設範例資料</button>
     </div>
   </div>
@@ -48,7 +49,6 @@
           <a class="btn glass press" href="#knowledge">了解 8 項指標</a>
         </div>
       </div>
-      <button class="pause circle glass press" id="pause" aria-label="暫停背景動畫" aria-pressed="false"><span class="g" aria-hidden="true"><i></i><i></i></span></button>
     </div>
   </section>
 
@@ -300,6 +300,24 @@
     <div class="alert-btns"><button class="press" id="alertCancel" type="button">取消</button><button class="press destructive" id="alertOk" type="button">刪除</button></div>
   </section>
 </div>
+<!-- AI 小幫手 (js/ui/agent.js) -->
+<div id="ag" data-mood="idle">
+  <section class="ag-panel glass strong" id="agPanel" role="dialog" aria-label="SkinLens 小幫手" hidden>
+    <div class="ag-head">
+      <span class="ag-orb" aria-hidden="true"><span class="ag-body"><span class="ag-core"></span><span class="ag-shell"></span><span class="ag-eyes"><i></i><i></i></span></span></span>
+      <div><strong>SkinLens 小幫手</strong><span id="agState">膚況、網站操作都可以問</span></div>
+      <button class="x press" id="agClose" type="button" aria-label="關閉小幫手"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="ag-log" id="agLog" role="log" aria-live="polite" tabindex="0" aria-label="對話"></div>
+    <form class="ag-form" id="agForm">
+      <input id="agInput" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="輸入你的問題" aria-label="輸入你的問題">
+      <button class="ag-send press" id="agSend" type="submit" aria-label="送出" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+    </form>
+    <p class="ag-foot">僅供參考，不是醫療診斷</p>
+  </section>
+  <button class="ag-orb ag-fab" id="agFab" type="button" aria-label="打開小幫手" aria-expanded="false" aria-controls="agPanel"><span class="ag-body"><span class="ag-core"></span><span class="ag-shell"></span><span class="ag-eyes"><i></i><i></i></span></span></button>
+</div>
+
 <div class="toast glass strong" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/config.js"></script>
@@ -321,6 +339,7 @@
 <script src="js/views/knowledge.js"></script>
 <script src="js/views/faq.js"></script>
 <script src="js/views/account.js"></script>
+<script src="js/ui/agent.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

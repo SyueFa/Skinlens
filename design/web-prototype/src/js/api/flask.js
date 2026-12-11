@@ -16,6 +16,15 @@ SL.apiFlask = function (base) {
     return /Mac/.test(ua) ? "Mac 網路攝影機" : /Windows/.test(ua) ? "Windows 網路攝影機" : null;
   }
   var cache = {}, pending = {};      // pending[分析 id] = {token, file}：按「儲存」時要送回後端 (分析時後端不留任何東西)
+  var raw = {};                     // raw[分析 id] = 後端原始回傳 (拿掉圖片和 save_token)，給 AI 小幫手的 report 欄位用 (規則.md §8)
+
+  function forAgent(r) {
+    var o = JSON.parse(JSON.stringify(r || {}));
+    ["original", "preprocessed", "regions_preview", "save_token"].forEach(function (k) { delete o[k]; });
+    (o.indicators || []).forEach(function (i) { delete i.overlay; });
+    (o.sides || []).forEach(function (s) { delete s.original; delete s.overlays; });   // 側臉只留量測值
+    return o;
+  }
 
   function ApiError(status, message) { var e = new Error(message); e.status = status; return e; }
 
@@ -112,19 +121,22 @@ SL.apiFlask = function (base) {
       if (input.source === "camera" && deviceLabel()) f.append("device", deviceLabel());   // 相簿照片由後端讀 EXIF
       return req("POST", "/analyze", f).then(function (r) {
         var a = toAnalysis(r, input.source);
-        cache = {}; pending = {};
-        cache[a.id] = a;
+        cache = {}; pending = {}; raw = {};
+        cache[a.id] = a; raw[a.id] = forAgent(r);
         if (a.canSave) pending[a.id] = { token: r.save_token, file: original };
         return a;
       });
     },
 
-    reset: function () { cache = {}; pending = {}; },
+    reset: function () { cache = {}; pending = {}; raw = {}; },
+
+    agentReport: function (id) { return raw[id] || null; },
 
     getRecord: function (id) {
       return req("GET", "/history/" + encodeURIComponent(id)).then(function (r) {
         var a = toAnalysis(r, r.source === "photo" ? "photo" : "camera");
         a.id = r.id || id; a.canSave = false; a.takenAt = r.created_at || a.takenAt;
+        raw[a.id] = forAgent(r);
         return a;
       });
     },

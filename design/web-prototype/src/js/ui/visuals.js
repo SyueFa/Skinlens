@@ -291,7 +291,7 @@
   function setPlay(on) {
     playing = on; last = 0;
     pb.setAttribute("aria-pressed", String(!on));
-    pb.setAttribute("aria-label", on ? "暫停背景動畫" : "播放背景動畫");
+    pb.querySelector(".m-txt").textContent = on ? "暫停背景動畫" : "播放背景動畫";
     mq.querySelectorAll("i").forEach(function (i) { i.style.animationPlayState = on ? "running" : "paused"; });
     if (on) requestAnimationFrame(loop);
   }
