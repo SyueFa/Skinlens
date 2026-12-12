@@ -1,5 +1,7 @@
 # Skinlens鏡面
 
+[![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/) [![Flask 3](https://img.shields.io/badge/Backend-Flask%203-000000?logo=flask&logoColor=white)](https://flask.palletsprojects.com/) [![MongoDB](https://img.shields.io/badge/Database-MongoDB-47A248?logo=mongodb&logoColor=white)](https://www.mongodb.com/) [![Model U-Net (ONNX)](https://img.shields.io/badge/Model-U--Net%20%28ONNX%29-8A2BE2?logo=onnx&logoColor=white)](#皺紋分割-u-net) [![AI Agent Ollama qwen3.5:4b](https://img.shields.io/badge/AI%20Agent-qwen3.5%3A4b-555555?logo=ollama&logoColor=white)](https://ollama.com/) [![Platform Windows | macOS | Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4)](#快速開始) [![License MIT](https://img.shields.io/badge/License-MIT-3DA639)](LICENSE) [![Data CC BY-NC-SA 4.0](https://img.shields.io/badge/Data-CC%20BY--NC--SA%204.0-EF9421)](LICENSE-DATA.md)
+
 **Skinlens鏡面**是一個臉部膚況分析網站。拍一張臉部照片 → 自動前處理 → 分析斑點、皺紋、紋理、毛孔、棕色斑、紅色區 (加 UV 照片可再測紫外線色斑、紫質) → 報告告訴你**問題在哪裡、代表什麼、怎麼改善**。會員可以保存每次結果，用趨勢圖追蹤保養前後的變化。
 
 參考醫美診所 VISIA 膚質檢測的做法，改用一般手機照片 + 影像處理 + 機器學習校正。照片有兩種來源：
