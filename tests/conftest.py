@@ -15,3 +15,10 @@ def _clear_analyze_limit():
     from skinlens.routes.api import ANALYZE_LIMIT
     ANALYZE_LIMIT._hits.clear()
     yield
+
+
+@pytest.fixture(autouse=True)
+def _clear_agent_limit():
+    from skinlens.routes.agent import AGENT_LIMIT
+    AGENT_LIMIT._hits.clear()
+    yield

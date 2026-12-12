@@ -1,11 +1,21 @@
 """AI 小幫手 API。格式說明在 docs/規則.md 第 8 節。對話不存。"""
 from flask import Blueprint, current_app, g, jsonify, request
-from ..agent import chat, context
+from ..agent import chat, context, doctor, ingredients
 from ..db import analyses
+from ..web import RateLimit, client_ip, json_body, text, wait_text
 
 bp = Blueprint("agent", __name__, url_prefix="/api/agent")
 MAX_QUESTION = 500
 MAX_HISTORY = 6
+AGENT_LIMIT = RateLimit(60, 10 * 60)     # 同一個 IP 10 分鐘最多問 60 次 (模型很吃電腦)
+
+
+@bp.before_request
+def _limit():
+    wait = AGENT_LIMIT.wait(client_ip())
+    if wait:
+        return jsonify(error=wait_text(wait)), 429
+    AGENT_LIMIT.hit(client_ip())
 
 
 def _history(v):
@@ -78,3 +88,54 @@ def summary():
         current_app.logger.warning("AI 小幫手沒有回應，總結改用固定句型：%s", e)
         answer = context.summary_fallback(cur)
     return jsonify(answer=answer, warning=None, links=links, sources=context.summary_sources(cur))
+
+
+def _skin_type():
+    return (g.user or {}).get("profile", {}).get("skin_type")
+
+
+@bp.post("/ingredients")
+def check_ingredients():
+    """保養品成分檢查：對照這次的膚況說適不適合。判斷由程式做，模型只講成白話；模型沒啟動時用固定句型 (不回 503)。"""
+    d = json_body()
+    t = text(d, "text")
+    if not t:
+        return jsonify(error="請貼上成分表"), 400
+    if len(t) > ingredients.MAX_TEXT:
+        return jsonify(error=f"成分表太長了，請精簡到 {ingredients.MAX_TEXT} 字以內"), 400
+    cur, _, _ = _reports(d.get("report"))
+    res = ingredients.check(t, cur, _skin_type())
+    answer = ingredients.fallback(res)
+    if res["verdict"] != "none":
+        try:
+            answer = chat.ask(ingredients.QUESTION, ingredients.data_text(res, cur))
+        except chat.AgentDown as e:
+            current_app.logger.warning("AI 小幫手沒有回應，成分檢查改用固定句型：%s", e)
+    links = [] if cur else [{"label": "前往拍照", "href": "#capture"}]
+    return jsonify(answer=answer, warning=None, links=links, **res)
+
+
+@bp.post("/doctor")
+def doctor_summary():
+    """給皮膚科醫師看的摘要。結果和變化由程式寫，模型只整理使用者自己的描述；模型沒啟動時照原文 (不回 503)。"""
+    d = json_body()
+    note, ing = text(d, "note"), text(d, "ingredients")
+    if len(note) > doctor.MAX_NOTE:
+        return jsonify(error=f"描述太長了，請精簡到 {doctor.MAX_NOTE} 字以內"), 400
+    if len(ing) > ingredients.MAX_TEXT:
+        return jsonify(error=f"成分表太長了，請精簡到 {ingredients.MAX_TEXT} 字以內"), 400
+    hit = context.urgent(note) if note else None
+    cur, _, past = _reports(d.get("report"))
+    lines, tidied = [], False
+    if note:
+        try:
+            lines, tidied = doctor.tidy(chat.ask(doctor.NOTE_QUESTION, "【使用者寫的狀況】\n" + note), note), True
+        except chat.AgentDown as e:
+            current_app.logger.warning("AI 小幫手沒有回應，摘要的描述照原文：%s", e)
+        if lines:                      # 整理時可能漏掉細節，原文也附上
+            lines.append("原文：" + " ".join(doctor.note_fallback(note)))
+        else:
+            lines, tidied = doctor.note_fallback(note), False
+    sections, sources = doctor.build(cur, past, (g.user or {}).get("profile"), lines, ing, bool(g.user))
+    return jsonify(title=doctor.TITLE, sections=sections, text=doctor.to_text(sections), note_tidied=tidied,
+                   warning=hit[0] if hit else None, sources=sources)
