@@ -46,12 +46,12 @@ def ask():
         return jsonify(error=f"問題太長了，請精簡到 {MAX_QUESTION} 字以內"), 400
     hit = context.urgent(q)
     if hit:
-        return jsonify(answer=hit[1], warning=hit[0], links=[])
+        return jsonify(answer=hit[1], warning=hit[0], links=[], sources=[], contact=None)
     page = d["page"] if isinstance(d.get("page"), str) else None
     hist = _history(d.get("history"))
     cur, prev, past = _reports(d.get("report"))
     last = next((m["content"] for m in reversed(hist) if m["role"] == "user"), None)
-    data, links = context.build(
+    data, links, sources = context.build(
         q, page, cur, prev, (g.user or {}).get("profile", {}).get("skin_type"), bool(g.user), last,
         context.trend_text(cur, past))
     try:
@@ -59,7 +59,7 @@ def ask():
     except chat.AgentDown as e:
         current_app.logger.warning("AI 小幫手沒有回應：%s", e)
         return jsonify(error="小幫手還沒啟動，請稍後再試"), 503
-    return jsonify(answer=answer, warning=None, links=links, contact=context.contact_draft(q, answer, page, last))
+    return jsonify(answer=answer, warning=None, links=links, sources=sources, contact=context.contact_draft(q, answer, page, last))
 
 
 @bp.post("/summary")
@@ -70,11 +70,11 @@ def summary():
     cur, _, _ = _reports(d.get("report"))
     if not cur:
         return jsonify(answer="還沒有分析結果。先拍一張，我再幫你看哪裡該先改善。", warning=None,
-                       links=[{"label": "前往拍照", "href": "#capture"}])
+                       links=[{"label": "前往拍照", "href": "#capture"}], sources=[])
     links = [{"label": "重拍一次", "href": "#capture"}] if cur["notes"] else []
     try:
         answer = chat.ask(context.SUMMARY_QUESTION, context.summary_data(cur))
     except chat.AgentDown as e:
         current_app.logger.warning("AI 小幫手沒有回應，總結改用固定句型：%s", e)
         answer = context.summary_fallback(cur)
-    return jsonify(answer=answer, warning=None, links=links)
+    return jsonify(answer=answer, warning=None, links=links, sources=context.summary_sources(cur))
