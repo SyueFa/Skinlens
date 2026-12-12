@@ -3,7 +3,7 @@ import math
 import re
 from functools import lru_cache
 from pathlib import Path
-from ..analysis.knowledge import INDICATORS as KB, RELIABILITY, level_of, quality_notes
+from ..analysis.knowledge import INDICATORS as KB, QUALITY_IMPACT, RELIABILITY, level_of
 
 KEYS = ("spots", "wrinkles", "texture", "pores", "brown_spots", "red_areas")
 
@@ -17,9 +17,15 @@ INDICATOR_WORDS = {
     "red_areas": "紅色區|泛紅|發紅|臉紅|紅紅|痘痘|青春痘|冒痘|長痘|敏感",
 }
 SKIN_WORDS = re.compile("改善|保養|皮膚|膚況|膚質|我的臉|我臉|變好|變差|結果|防曬|保濕|A ?醇|酸類|精華|擦什麼")
-PROGRESS_WORDS = re.compile("進步|退步|變好了|變差了|有變好|有變差|有沒有變|上次|改變|比較好了")
+PROGRESS_WORDS = re.compile("進步|退步|變好了|變差了|有變好|有變差|有沒有變|上次|改變|比較好了|趨勢|這陣子|這幾個月|最近幾次|一直|越來越")
 # 等級名稱 (例如「明顯」) 單獨看不出好壞，小模型會講反，所以另外寫成白話
 VERDICT = ("狀況很好", "狀況還不錯", "普通，可以改善", "分數低，狀況不好，需要改善", "分數很低，狀況很差，最需要改善")
+# 拍攝品質問題 → 下次怎麼拍 (關鍵字對應 knowledge.QUALITY_IMPACT)
+RETAKE = {"影像模糊": "手機拿穩、等對焦清楚再拍", "反光較多": "洗臉擦乾、先不擦保養品",
+          "光線不均": "面向窗戶，讓光從正前方照", "光線太暗": "換到亮一點的地方",
+          "過曝或反光太多": "避開直射的強光", "臉沒有正對鏡頭": "手機和眼睛同高、臉正對鏡頭",
+          "分數差距較大": "拍的時候保持不動"}
+TREND_MAX = 6          # 趨勢最多列幾次
 ACTIVES = re.compile("A ?醇|A ?醛|A ?酸|水楊酸|果酸|乳酸|杏仁酸|酸類|去角質")   # 泛紅時要先停的成分
 
 # ---------------------------------------------------------------- 一定要就醫的情況：不問模型，回固定文字
@@ -71,7 +77,8 @@ def read_report(d):
             "side_scored": d.get("side_scored") is True,
             "device": q.get("device") if isinstance(q.get("device"), str) else None,
             "created_at": d["created_at"] if isinstance(d.get("created_at"), str) else None,
-            "notes": sorted({n for ns in quality_notes(warnings).values() for n in ns})}
+            "notes": [{"note": note, "names": [KB[k]["name"] for k in inds if k in items], "retake": RETAKE[kw]}
+                      for kw, inds, note in QUALITY_IMPACT if any(kw in w for w in warnings)]}
 
 
 def _num(v):
@@ -101,8 +108,14 @@ def report_text(rep):
     if calm_first(rep):
         lines.append("注意：泛紅期間先修護皮膚，暫停 A 醇和酸類。")
     if rep["notes"]:
-        lines.append(f"拍攝提醒：{'；'.join(rep['notes'])}，重拍會比較準。")
+        lines.append(quality_text(rep))
     return "\n".join(lines)
+
+
+def quality_text(rep):
+    """這次照片的問題、哪幾項可能不準、下次怎麼拍。"""
+    return "拍攝提醒：" + "；".join(f"{n['note']}，{'、'.join(n['names'])}可能不準，下次{n['retake']}"
+                                 for n in rep["notes"]) + "。"
 
 
 # ---------------------------------------------------------------- 和上次比
@@ -125,6 +138,34 @@ def progress_text(cur, prev):
         p = prev["items"].get(k)
         if p:
             lines.append(f"{v['name']}：上次 {p['score']} 分，這次 {v['score']} 分，{_item_change(v, p)}")
+    return "\n".join(lines)
+
+
+def comparable(a, b):
+    """兩份報告能不能比：同一支手機 (有一邊不知道就不管)、光線都均勻、都有或都沒有算側臉。"""
+    return (not (a["device"] and b["device"] and a["device"] != b["device"]) and not a["uneven"] and not b["uneven"]
+            and a["side_scored"] == b["side_scored"])
+
+
+def trend_text(cur, past):
+    """多次紀錄的走勢 (cur 是最新的，past 由新到舊)。能比的少於 3 次 (含這次) 就不給，交給 progress_text。"""
+    if not cur:
+        return ""
+    ok = [r for r in past if comparable(cur, r)]
+    series = (ok[:TREND_MAX - 1][::-1]) + [cur]
+    if len(series) < 3:
+        return ""
+    first = series[0]
+    span = f"從 {first['created_at'][:10]} 到 {cur['created_at'][:10] if cur['created_at'] else '這次'}" if first["created_at"] else ""
+    lines = [f"能比的最近 {len(series)} 次{span}。綜合：{' → '.join(str(r['overall']) for r in series)} 分，"
+             f"{_change(cur['overall'] - first['overall'], 3)}"]
+    for k, v in sorted(cur["items"].items(), key=lambda t: t[1]["score"]):
+        vals = [r["items"][k]["score"] for r in series if k in r["items"]]
+        if len(vals) >= 3 and k in first["items"]:
+            lines.append(f"{v['name']}：{' → '.join(map(str, vals))} 分，第一次到這次{_item_change(v, first['items'][k])}")
+    skipped = len(past) - len(ok)
+    if skipped:
+        lines.append(f"另外有 {skipped} 次換了手機、光線不均或側臉算法不同，沒有算進來。")
     return "\n".join(lines)
 
 
@@ -208,8 +249,8 @@ def reference_text(keys, rep):
     return text
 
 
-def build(question, page=None, report=None, previous=None, skin_type=None, logged_in=False, last_question=None):
-    """→ (要附給模型的資料, 前往按鈕)。report、previous 是 read_report 的結果。"""
+def build(question, page=None, report=None, previous=None, skin_type=None, logged_in=False, last_question=None, trend=""):
+    """→ (要附給模型的資料, 前往按鈕)。report、previous 是 read_report 的結果；trend 是 trend_text 的結果。"""
     m = match(question, page)
     if not m["known"] and last_question:       # 「那要多久？」這種接著問的，看上一題
         m = match(last_question, page)
@@ -224,6 +265,8 @@ def build(question, page=None, report=None, previous=None, skin_type=None, logge
             parts.append("【使用者的結果】\n" + t)
             if m["progress"]:
                 parts.append("【和上次比】\n" + (progress_text(report, previous) + ("" if logged_in or previous else "要登入並儲存結果才有紀錄。")))
+                if trend:
+                    parts.append("【這幾次的走勢】\n" + trend)
                 links.append({"label": "看我的紀錄", "href": "#history"})
         else:
             parts.append("【使用者的結果】\n還沒有分析結果，要先拍照分析才知道。")
@@ -249,3 +292,69 @@ def build(question, page=None, report=None, previous=None, skin_type=None, logge
             seen.add(x["href"])
             out.append(dict(x))
     return "\n\n".join(parts), out[:2]
+
+
+# ---------------------------------------------------------------- 分析完的總結
+SUMMARY_QUESTION = ("用三句話總結我的結果：第一句說最好的一項，第二句說最該改善的一項，第三句說先做什麼。"
+                    "有拍攝提醒的話，再加一句說哪幾項可能不準、下次怎麼拍；沒有就不要提重拍。"
+                    "最好的一項用稱讚的口氣，不要說「只有」。")
+
+
+def summary_parts(rep):
+    """總結要用的事實，由程式挑好：(最好的, 最該改善的, 先做什麼)。"""
+    items = rep["items"]
+    best = max(items, key=lambda k: items[k]["score"])
+    worst = (priorities(rep) or sorted(items, key=lambda k: items[k]["score"]))[0]
+    v = items[worst]
+    if worst == "red_areas" and calm_first(rep):
+        tip = "修護皮膚，暫停 A 醇和酸類"
+    elif v["personal"]:
+        tip = v["personal"][0][1]
+    else:
+        tip = (KB[worst]["advice"][v["level"]] or ["維持防曬與保濕"])[0]
+    return best, worst, tip.rstrip("。")
+
+
+def summary_data(rep):
+    best, worst, tip = summary_parts(rep)
+    items = rep["items"]
+    lines = [f"最好的一項：{items[best]['name']} {items[best]['score']} 分",
+             f"最該改善的一項：{items[worst]['name']} {items[worst]['score']} 分 ({VERDICT[items[worst]['level']]})",
+             f"先做什麼：{tip}"]
+    if ACTIVES.search(tip):
+        lines.append("提到 A 醇或酸類時要提醒：懷孕或哺乳先問醫師、白天要防曬、刺痛就停用。")
+    if rep["notes"]:
+        lines.append(quality_text(rep))
+    return "【使用者的結果】\n" + report_text(rep) + "\n\n【總結要用的重點】\n" + "\n".join(lines)
+
+
+def summary_fallback(rep):
+    """模型沒啟動時的總結 (固定句型)。"""
+    best, worst, tip = summary_parts(rep)
+    items = rep["items"]
+    text = (f"最好的是{items[best]['name']}，{items[best]['score']} 分。"
+            f"最該改善的是{items[worst]['name']}，{items[worst]['score']} 分。可以先{tip}。")
+    return text + ("\n" + quality_text(rep)[5:] if rep["notes"] else "")
+
+
+# ---------------------------------------------------------------- 答不出來時幫忙填聯絡表單
+CONTACT_TOPIC = {"怎麼拍": "拍照問題", "拍不起來": "拍照問題", "帳號": "帳號與隱私", "照片與隱私": "帳號與隱私",
+                 "刪除資料": "帳號與隱私", "看懂分數": "分析結果", "紀錄與比較": "分析結果"}
+UNSURE = re.compile("不確定|不清楚|不知道|沒辦法回答|無法回答|幫不上")
+
+
+def contact_draft(question, answer, page=None, last_question=None):
+    """使用者要找真人，或小幫手答不出來 → 聯絡表單的主題和內容 (使用者自己填 Email 再送出)；否則 None。"""
+    m = match(question, page)
+    asks_human = any(s["title"] == "聯絡我們" for s in m["help"])
+    if not asks_human and not UNSURE.search(answer):
+        return None
+    titles = [s["title"] for s in m["help"]]
+    topic = next((CONTACT_TOPIC[t] for t in titles if t in CONTACT_TOPIC), "分析結果" if m["skin"] else "其他")
+    lines = [f"我的問題：{question}"]
+    if last_question and asks_human:
+        lines.insert(0, f"我先問了小幫手：{last_question}")
+    if page:
+        lines.append(f"當時在的頁面：#{page}")
+    return {"topic": topic, "message": "\n".join(lines)[:1000]}
+
