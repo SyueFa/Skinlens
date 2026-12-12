@@ -7,10 +7,12 @@ from ..auth import login_required
 from ..db import analyses, contacts, LIGHTINGS, now, oid
 from ..analysis.knowledge import INDICATORS as KB, LEVELS, GENERAL_TIPS, DISCLAIMER
 from ..services import analyzer
+from ..web import RateLimit, client_ip, json_body, text, wait_text
 
 bp = Blueprint("api", __name__, url_prefix="/api")
 MAX_FRAMES = 12      # 拍照流程最多接收幾張睜眼影格
 MAX_BURSTS = 4       # 正臉連拍除了第一張 (file) 以外最多幾張
+ANALYZE_LIMIT = RateLimit(30, 10 * 60)    # 同一個 IP 10 分鐘最多分析 30 次 (分析很吃電腦，避免被灌爆)
 
 
 def _int_or_none(v, lo, hi):
@@ -46,6 +48,10 @@ def _capture_info(s):
 
 @bp.post("/analyze")
 def analyze():
+    wait = ANALYZE_LIMIT.wait(client_ip())
+    if wait:
+        return jsonify(error=f"分析太多次了，請 {max(1, round(wait / 60))} 分鐘後再試"), 429
+    ANALYZE_LIMIT.hit(client_ip())
     f = request.files.get("file")
     if not f:
         return jsonify(error="請選擇一張照片"), 400
@@ -169,14 +175,15 @@ def history_delete_all():
 
 # ------------------------------------------------------------ 聯絡表單
 CONTACT_TOPICS = ("分析結果", "拍照問題", "帳號與隱私", "其他")
+CONTACT_LIMIT = RateLimit(5, 10 * 60)        # 同一個 IP 10 分鐘內最多送 5 則，避免被灌留言
 MAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 @bp.post("/contact")
 def contact():
     """聯絡表單：存到 contacts 集合 (管理員用 GET /api/admin/contacts 讀)，不寄信。不用登入。"""
-    d = request.get_json(silent=True) or {}
-    name, email, msg = (str(d.get(k) or "").strip() for k in ("name", "email", "message"))
+    d = json_body()
+    name, email, msg = (text(d, k) for k in ("name", "email", "message"))
     topic = d.get("topic") if d.get("topic") in CONTACT_TOPICS else "其他"
     if not MAIL_RE.match(email) or len(email) > 120:
         return jsonify(error="請填正確的 Email，我們才能回覆你"), 400
@@ -184,6 +191,10 @@ def contact():
         return jsonify(error="請寫下想告訴我們的內容"), 400
     if len(msg) > 2000 or len(name) > 60:
         return jsonify(error="內容太長了，請精簡到 2,000 字以內"), 400
+    wait = CONTACT_LIMIT.wait(client_ip())
+    if wait:
+        return jsonify(error=wait_text(wait)), 429
+    CONTACT_LIMIT.hit(client_ip())
     contacts.insert_one({"name": name or None, "email": email, "topic": topic, "message": msg,
                          "user_id": g.user["_id"] if g.user else None, "created_at": now(), "handled": False})
     return jsonify(ok=True, delivered=True), 201

@@ -12,6 +12,7 @@ from pymongo.errors import DuplicateKeyError
 from werkzeug.security import generate_password_hash, check_password_hash
 from .db import users, now, oid
 from .config import ADMIN_EMAIL, ADMIN_PASSWORD, AVATAR_DIR
+from .web import RateLimit, client_ip, json_body, text, wait_text
 
 bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -20,6 +21,8 @@ PW_MIN = 8
 AVATAR_MAX_MB = 8
 AVATAR_SIZE = 256
 AVATAR_MAX_PIXELS = 40_000_000          # 解壓縮炸彈：超過 4,000 萬像素的圖不處理
+# 密碼猜錯：同一個 IP + 帳號 15 分鐘內最多錯 5 次 (登入成功就清掉)；改密碼時「目前的密碼」也一樣
+LOGIN_FAILS = RateLimit(5, 15 * 60)
 PROFILE_CHOICES = {"gender": {"F", "M", "other"}, "skin_type": {"oily", "dry", "combination", "normal", "sensitive"}}
 
 
@@ -84,10 +87,10 @@ def ensure_admin():
 
 @bp.post("/register")
 def register():
-    d = request.get_json(silent=True) or {}
-    email = (d.get("email") or "").strip().lower()
-    pw = d.get("password") or ""
-    name = (d.get("name") or "").strip()[:NAME_MAX]
+    d = json_body()
+    email = text(d, "email").lower()
+    pw = d["password"] if isinstance(d.get("password"), str) else ""
+    name = text(d, "name")[:NAME_MAX]
     if not EMAIL_RE.match(email):
         return jsonify(error="Email 格式不正確"), 400
     if len(pw) < PW_MIN:
@@ -104,10 +107,18 @@ def register():
 
 @bp.post("/login")
 def login():
-    d = request.get_json(silent=True) or {}
-    u = users.find_one({"email": (d.get("email") or "").strip().lower()})
-    if not u or not check_password_hash(u["password_hash"], d.get("password") or ""):
+    d = json_body()
+    email = text(d, "email").lower()
+    pw = d["password"] if isinstance(d.get("password"), str) else ""
+    key = (client_ip(), email)
+    wait = LOGIN_FAILS.wait(key)
+    if wait:
+        return jsonify(error=wait_text(wait)), 429
+    u = users.find_one({"email": email}) if email else None
+    if not u or not check_password_hash(u["password_hash"], pw):
+        LOGIN_FAILS.hit(key)
         return jsonify(error="Email 或密碼錯誤"), 401
+    LOGIN_FAILS.reset(key)
     _login(u)
     return jsonify(user=public_user(u))
 
@@ -169,10 +180,16 @@ def update_profile():
 @login_required
 def change_password():
     """改密碼：要先輸入目前的密碼。密碼版本 +1 讓其他裝置的登入失效；這台更新 session，維持登入。"""
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     cur, new = d.get("current"), d.get("new")
+    key = (client_ip(), g.user["email"])
+    wait = LOGIN_FAILS.wait(key)
+    if wait:
+        return jsonify(error=wait_text(wait)), 429
     if not isinstance(cur, str) or not check_password_hash(g.user["password_hash"], cur):
+        LOGIN_FAILS.hit(key)
         return jsonify(error="目前的密碼不正確"), 400
+    LOGIN_FAILS.reset(key)
     if not isinstance(new, str) or len(new) < PW_MIN:
         return jsonify(error=f"新密碼至少 {PW_MIN} 個字元"), 400
     ver = g.user.get("pw_ver", 0) + 1

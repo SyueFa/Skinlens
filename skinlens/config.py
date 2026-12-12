@@ -8,7 +8,14 @@ load_dotenv(BASE_DIR / ".env")
 
 MONGO_URI = os.environ.get("MONGO_URI", "mongodb://localhost:27017")
 MONGO_DB = os.environ.get("MONGO_DB", "skinlens")
-SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-change-me")
+SECRET_KEY = os.environ.get("SECRET_KEY", "")
+if len(SECRET_KEY) < 16 or SECRET_KEY.startswith("請改成"):
+    # 沒設定 (或還是 .env.example 的範例文字) 時不用固定的預設值，否則別人能偽造登入和「存到我的紀錄」的簽章。
+    # 改用每次啟動隨機產生的金鑰：安全，但重新啟動後要重新登入。執行 scripts/setup.py 會寫一組到 .env
+    import secrets
+    import warnings
+    SECRET_KEY = secrets.token_hex(32)
+    warnings.warn(".env 沒有設定 SECRET_KEY，暫時用隨機金鑰 (重新啟動後要重新登入)。請執行 uv run python scripts/setup.py")
 ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD")
 
@@ -18,6 +25,8 @@ AGENT_MODEL = os.environ.get("AGENT_MODEL", "qwen3.5:4b")
 
 # 側臉算進分數 (預設關閉)：還要有 models/side_norms.json (scripts/build_side_norms.py 產生)
 SIDE_SCORE = os.environ.get("SIDE_SCORE") == "1"
+# app.py 用 HTTPS=1 啟動時，登入 cookie 加上 Secure (只走加密連線)
+HTTPS = os.environ.get("HTTPS") == "1"
 
 DATA_DIR = BASE_DIR / "data"
 UPLOAD_DIR = DATA_DIR / "uploads"        # 原始照片 (同意用於訓練者)

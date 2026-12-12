@@ -42,6 +42,7 @@ def device_model(data: bytes):
 
 
 LOAD_MAX = 4096      # 讀圖時的最長邊上限
+MAX_PIXELS = 64_000_000   # 超過這麼多像素就不開 (6400 萬；避免「解壓縮炸彈」：檔案很小、打開卻吃光記憶體)
 DETECT_MAX = 1600    # 臉部偵測用的最長邊 (以前讀圖就直接縮到這麼小，高解析度都丟掉了)
 
 
@@ -50,6 +51,13 @@ def load_image(path_or_bytes) -> np.ndarray:
     import io
     try:
         img = Image.open(io.BytesIO(path_or_bytes) if isinstance(path_or_bytes, (bytes, bytearray)) else path_or_bytes)
+    except Exception:
+        raise ValueError("無法讀取圖片，請上傳 JPG / PNG 格式")
+    w, h = img.size                  # 只讀了檔頭，還沒解壓縮
+    if w * h > MAX_PIXELS:
+        raise ValueError("照片解析度太高，請縮小後再上傳 (上限 6400 萬像素)")
+    try:
+        img.load()
     except Exception:
         raise ValueError("無法讀取圖片，請上傳 JPG / PNG 格式")
     img = ImageOps.exif_transpose(img).convert("RGB")
