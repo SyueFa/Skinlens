@@ -27,6 +27,13 @@ AGENT_MODEL = os.environ.get("AGENT_MODEL", "qwen3.5:4b")
 SIDE_SCORE = os.environ.get("SIDE_SCORE") == "1"
 # app.py 用 HTTPS=1 啟動時，登入 cookie 加上 Secure (只走加密連線)
 HTTPS = os.environ.get("HTTPS") == "1"
+# 架在雲端 (Render 等) 時，使用者先連到平台的轉送伺服器，再轉給我們：
+# TRUST_PROXY = 前面有幾層轉送伺服器 (Render 會自動設 RENDER=true，預設 1 層)，才讀得到使用者真正的 IP、知道是不是 HTTPS。
+# 本機直接連線時一定要是 0，不然別人可以自己填 X-Forwarded-For 假裝成別的 IP，躲過次數限制
+ON_RENDER = os.environ.get("RENDER") == "true"
+TRUST_PROXY = int(os.environ.get("TRUST_PROXY") or (1 if ON_RENDER else 0))
+# 登入 cookie 只走加密連線：HTTPS=1 或雲端 (平台負責 HTTPS) 時開；SECURE_COOKIE=0/1 可以強制關/開
+SECURE_COOKIE = os.environ.get("SECURE_COOKIE", "1" if (HTTPS or TRUST_PROXY) else "0") == "1"
 
 DATA_DIR = BASE_DIR / "data"
 UPLOAD_DIR = DATA_DIR / "uploads"        # 原始照片 (同意用於訓練者)
