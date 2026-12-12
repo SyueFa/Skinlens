@@ -83,7 +83,7 @@ uv run python app.py              # 打開 http://localhost:5000
 | 連不上 MongoDB | 確認 MongoDB 有啟動。Windows：「服務」裡的 MongoDB Server；macOS：`brew services start mongodb-community` |
 | 5000 埠被占用 (macOS 的 AirPlay 會用到) | 在 `.env` 加一行 `PORT=5001`，改開 http://localhost:5001。這個設定會讓同一個網路的其他裝置也連得到 |
 | 出現「應用程式控制原則已封鎖此檔案」 | Windows 11 的智慧型應用程式控制擋住 Python 套件，要到「Windows 安全性 → 應用程式與瀏覽器控制」關閉。**關閉後可能要重灌 Windows 才能再打開**，請自己評估 |
-| Linux 出現 `libGL.so.1` 找不到 | `sudo apt install libgl1 libglib2.0-0` |
+| Linux 出現 `libGL.so.1` 或 `libEGL.so.1` 找不到 | `sudo apt install libgl1 libegl1 libgles2 libglib2.0-0` |
 | 終端機顯示 `uv` 找不到 | 關掉終端機重新開 |
 
 設定都在 `.env` (不進 git)。`ADMIN_EMAIL` / `ADMIN_PASSWORD` 會在啟動時自動建立管理員帳號 (後台只有 API：`/api/admin/*`，例如聯絡表單訊息 `GET /api/admin/contacts`)。

@@ -24,6 +24,8 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
+      - name: 安裝 MediaPipe 需要的系統函式庫
+        run: sudo apt-get update -q && sudo apt-get install -y -q libegl1 libgles2 libgl1
       - name: 安裝套件
         run: uv sync --locked
       - name: 下載臉部模型 (MediaPipe)
