@@ -23,12 +23,13 @@ INDICATORS = {
         "causes": ["長期日曬累積", "痘痘發炎後留下的色素沉澱", "遺傳(雀斑)", "荷爾蒙變化"],
         "advice": {
             0: ["維持每天防曬 (SPF30 以上、PA+++)"],
-            1: ["每天防曬、戶外每 2~3 小時補擦", "可加入維他命 C 精華 (早上用) 幫助抗氧化與提亮"],
-            2: ["防曬 + 淡斑成分：菸鹼醯胺 (B3)、維他命 C、傳明酸、杜鵑花酸擇一使用",
+            1: ["每天防曬、戶外每 2 小時補擦，流汗或游泳後馬上補", "可加入維他命 C 精華 (早上用) 幫助抗氧化與提亮"],
+            2: ["防曬 + 淡斑成分：維他命 C、杜鵑花酸、麴酸或菸鹼醯胺 (B3) 擇一使用",
                 "避免摳痘，減少新的痘疤色素沉澱"],
-            3: ["以上保養持續 8~12 週再評估", "可諮詢皮膚科：A 酸類、果酸換膚、雷射/脈衝光等醫療選項"],
+            3: ["淡斑需要時間：比膚色深幾階的斑，通常要 6~12 個月才會淡", "可諮詢皮膚科：A 酸類、果酸換膚、雷射/脈衝光等醫療選項"],
             4: ["建議先給皮膚科醫師檢查，排除需要處理的色素性病灶，再規劃淡斑療程"],
         },
+        "timeline": "比膚色深幾階的斑，通常要 6~12 個月才會淡 (美國皮膚科學會)",
         "doctor": "斑點在短期內變大、形狀不規則、顏色不均或會出血，請盡快就醫。",
     },
     "wrinkles": {
@@ -39,9 +40,10 @@ INDICATORS = {
             0: ["防曬 + 基礎保濕即可"],
             1: ["加強保濕：玻尿酸、神經醯胺、甘油", "眼周用質地溫和的眼霜"],
             2: ["晚上可導入 A 醇 (視黃醇)，從低濃度、每週 2~3 次開始建立耐受", "白天一定要防曬 (A 醇會讓皮膚對光較敏感)"],
-            3: ["A 醇/A 醛持續使用 3 個月以上", "胜肽類產品可作為輔助", "規律睡眠、戒菸"],
+            3: ["A 醇要持續使用幾個月才看得出效果", "規律睡眠、戒菸"],
             4: ["可諮詢皮膚科或醫美：處方 A 酸、肉毒桿菌素 (動態紋)、玻尿酸填充 (靜態紋)、電波/音波拉提"],
         },
+        "timeline": "A 醇要持續使用幾個月才看得出效果，沒有固定的週數",
         "doctor": "懷孕或哺乳期間不要自行使用 A 醇/A 酸類產品，請先問醫師。",
     },
     "texture": {
@@ -90,10 +92,11 @@ INDICATORS = {
         "advice": {
             0: ["持續防曬"],
             1: ["防曬 + 維他命 C 或菸鹼醯胺提亮"],
-            2: ["淡斑成分：傳明酸、杜鵑花酸、熊果素、麴酸，擇 1~2 種", "防曬是基本，否則淡斑效果有限"],
-            3: ["持續 3 個月以上評估", "肝斑怕刺激與熱，避免強力去角質與熱敷"],
+            2: ["淡斑成分：杜鵑花酸、麴酸或維他命 C 擇一使用；傳明酸要先給醫師評估", "防曬是基本，否則淡斑效果有限"],
+            3: ["淡斑需要時間，通常要 6~12 個月", "肝斑怕刺激與熱，避免強力去角質與熱敷"],
             4: ["建議皮膚科評估斑的種類 (肝斑與曬斑療法不同)，可能使用口服傳明酸、處方淡斑藥膏或雷射"],
         },
+        "timeline": "淡斑通常要 6~12 個月；肝斑容易在夏天變明顯、冬天變淡，也可能復發 (美國皮膚科學會)",
         "doctor": "肝斑用雷射處理不當可能反黑，治療前請由皮膚科醫師判斷。",
     },
     "red_areas": {
@@ -102,8 +105,8 @@ INDICATORS = {
         "causes": ["痘痘發炎", "皮膚屏障受損/敏感", "酒糟性皮膚炎", "溫度變化、辛辣、酒精刺激", "過度去角質"],
         "advice": {
             0: ["維持溫和保養"],
-            1: ["減少刺激：避免酒精、香料含量高的產品", "保濕修護：神經醯胺、積雪草、泛醇 (B5)"],
-            2: ["暫停酸類與 A 醇，先修護屏障 2~4 週", "洗臉用溫水、不要用力搓"],
+            1: ["減少刺激：避免酒精、香料含量高的產品", "保濕修護：選無香料、標示給敏感肌用的保濕品"],
+            2: ["暫停酸類與 A 醇，先修護屏障，泛紅穩定再慢慢加回", "洗臉用溫水、不要用力搓"],
             3: ["若泛紅伴隨痘痘，可用杜鵑花酸 (同時抗發炎與淡紅)", "記錄誘發因子 (熱、酒、辛辣、壓力)"],
             4: ["持續泛紅、灼熱或伴隨膿皰，可能是酒糟或其他皮膚炎，建議就醫"],
         },
@@ -124,12 +127,48 @@ INDICATORS = {
     },
 }
 
+
+# 保養建議的出處 (給一般民眾的權威說明為主)：小幫手回答時列在「根據」。改建議時要能在這些出處找到依據
+REFS = {
+    "spots": [
+        {"label": "美國皮膚科學會：淡化深色斑點", "url": "https://www.aad.org/public/everyday-care/skin-care-secrets/routine/fade-dark-spots"},
+        {"label": "美國皮膚科學會：防曬", "url": "https://www.aad.org/public/everyday-care/sun-protection/shade-clothing-sunscreen/practice-safe-sun"},
+        {"label": "菸鹼醯胺淡斑研究 (Hakozaki 等，2002)", "url": "https://pubmed.ncbi.nlm.nih.gov/12100180/"},
+    ],
+    "wrinkles": [
+        {"label": "美國皮膚科學會：A 醇與 A 酸", "url": "https://www.aad.org/public/everyday-care/skin-care-secrets/anti-aging/retinoid-retinol"},
+        {"label": "美國皮膚科學會：預防皮膚提早老化", "url": "https://www.aad.org/public/everyday-care/skin-care-secrets/anti-aging/reduce-premature-aging-skin"},
+        {"label": "美國皮膚科學會：懷孕期間的保養", "url": "https://www.aad.org/public/everyday-care/skin-care-secrets/routine/pregnancy-skin-care"},
+    ],
+    "texture": [
+        {"label": "美國皮膚科學會：在家安全去角質", "url": "https://www.aad.org/public/everyday-care/skin-care-secrets/routine/safely-exfoliate-at-home"},
+        {"label": "美國皮膚科學會：A 醇與 A 酸", "url": "https://www.aad.org/public/everyday-care/skin-care-secrets/anti-aging/retinoid-retinol"},
+    ],
+    "pores": [
+        {"label": "美國皮膚科學會：毛孔粗大怎麼辦", "url": "https://www.aad.org/public/everyday-care/skin-care-secrets/face/treat-large-pores"},
+        {"label": "美國食藥署：痘痘成藥的水楊酸濃度", "url": "https://www.ecfr.gov/current/title-21/chapter-I/subchapter-D/part-333/subpart-D"},
+        {"label": "美國皮膚科學會：痘疤", "url": "https://www.aad.org/public/diseases/acne/derm-treat/scars"},
+    ],
+    "brown_spots": [
+        {"label": "美國皮膚科學會：肝斑的治療", "url": "https://www.aad.org/public/diseases/a-z/melasma-treatment"},
+        {"label": "美國皮膚科學會：淡化深色斑點", "url": "https://www.aad.org/public/everyday-care/skin-care-secrets/routine/fade-dark-spots"},
+        {"label": "美國皮膚科學會：防曬", "url": "https://www.aad.org/public/everyday-care/sun-protection/shade-clothing-sunscreen/practice-safe-sun"},
+    ],
+    "red_areas": [
+        {"label": "美國皮膚科學會：泛紅肌膚的保養", "url": "https://www.aad.org/public/diseases/rosacea/triggers/tips"},
+        {"label": "美國皮膚科學會：臉為什麼會紅", "url": "https://www.aad.org/public/everyday-care/skin-care-secrets/face/facial-redness"},
+        {"label": "美國皮膚科學會：不同痘痘的處理", "url": "https://www.aad.org/public/diseases/acne/diy/types-breakouts"},
+    ],
+}
+for _k, _refs in REFS.items():
+    INDICATORS[_k]["refs"] = _refs
+
 GENERAL_TIPS = [
     "防曬是所有指標共同的基礎：每天、全年、陰天也要擦",
-    "新產品一次只加一樣，先在耳後或下顎測試 2~3 天",
+    "新產品一次只加一樣，先在手臂內側每天擦一小塊，連續 7~10 天沒問題再用在臉上",
     "酸類、A 醇、高濃度維他命 C 不要同一時段疊加，避免刺激",
     "睡眠、壓力、飲食與抽菸都會反映在皮膚上",
-    "保養 8~12 週後再測一次比較效果；用同一支手機、同一個地點與燈光，結果才能比",
+    "保養持續幾個月後再測一次比較效果；用同一支手機、同一個地點與燈光，結果才能比",
 ]
 
 # ---------------------------------------------------------------- 可信度 (依公開資料集作者標註的驗證結果，README「準確度」)
@@ -175,7 +214,7 @@ def personal_advice(key, r, level=1):
                         "痘印會慢慢退：避免摳痘，可用杜鵑花酸或菸鹼醯胺幫助退紅、抗發炎"))
         elif b >= 3:
             out.append((f"棕色斑點 ({b} 個) 為主，多半和日曬或發炎後色素沉澱有關",
-                        "防曬是淡斑的前提，再搭配維他命 C、菸鹼醯胺或傳明酸"))
+                        "防曬是淡斑的前提，再搭配維他命 C、杜鵑花酸或菸鹼醯胺"))
     elif key == "red_areas":
         if r.get("inflamed_spots", 0) >= SUB_TH["inflamed"]:
             out.append((f"有 {r['inflamed_spots']} 個發炎紅點 (比多數人多)，像是發炎中的痘痘",
@@ -184,17 +223,17 @@ def personal_advice(key, r, level=1):
             return out
         if r.get("diffuse_pct", 0) >= SUB_TH["red_diffuse"]:
             out.append((f"大片泛紅約占分析範圍 {r['diffuse_pct']:.0f}%，可能是屏障受損或敏感",
-                        "先暫停酸類與 A 醇 2~4 週，用神經醯胺、積雪草、泛醇修護；洗臉用溫水"))
+                        "先暫停酸類與 A 醇，用無香料的保濕品修護，泛紅穩定再慢慢加回；洗臉用溫水"))
         if r.get("vessel_pct", 0) >= SUB_TH["vessel"]:
             out.append(("看得到明顯的血管線條 (微血管擴張)",
                         "保養品對微血管擴張效果有限，介意的話可諮詢皮膚科 (例如血管雷射)"))
     elif key == "brown_spots":
         if r.get("diffuse_pct", 0) >= SUB_TH["brown_diffuse"]:
             out.append((f"有大片的色素沉澱 (約 {r['diffuse_pct']:.0f}%)，型態類似肝斑",
-                        "肝斑怕刺激與熱：避免強力去角質、熱敷與三溫暖，可用傳明酸；雷射前務必先給皮膚科醫師判斷"))
+                        "肝斑怕刺激與熱：避免強力去角質、熱敷與三溫暖；傳明酸、雷射都要先給皮膚科醫師判斷"))
         if r.get("count", 0) >= SUB_TH["brown_focal"]:
             out.append((f"有 {r['count']} 塊局部色斑，型態類似曬斑或痘痘留下的色素沉澱",
-                        "嚴格防曬，搭配杜鵑花酸、熊果素或維他命 C"))
+                        "嚴格防曬，搭配杜鵑花酸、麴酸或維他命 C"))
     elif key == "wrinkles":
         dyn = [n for k, n in (("forehead", "額頭"), ("glabella", "眉間")) if reg.get(k, 0) >= WRINKLE_TH[k]]
         if max(reg.get("crow_l", 0), reg.get("crow_r", 0)) >= WRINKLE_TH["crow"]:
@@ -204,7 +243,7 @@ def personal_advice(key, r, level=1):
                         "表情紋和肌肉收縮有關：保濕與 A 醇能改善細紋，明顯的可諮詢醫師 (例如肉毒桿菌素)"))
         if reg.get("nasolabial", 0) >= WRINKLE_TH["nasolabial"]:
             out.append(("法令紋比較明顯，和膠原流失、皮膚鬆弛有關 (靜態紋)",
-                        "A 醇、胜肽可改善膚質，但深的法令紋保養品效果有限，介意的話可諮詢醫美 (填充、拉提)"))
+                        "A 醇可改善膚質，但深的法令紋保養品效果有限，介意的話可諮詢醫美 (填充、拉提)"))
         if reg.get("under_eye", 0) >= WRINKLE_TH["under_eye"]:
             out.append(("眼下細紋比較明顯", "眼周皮膚薄：用質地溫和的眼霜加強保濕，A 醇從低濃度開始"))
     return out

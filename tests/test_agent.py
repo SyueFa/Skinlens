@@ -292,3 +292,62 @@ def test_contact_when_unsure(client, monkeypatch):
 
 def test_no_contact_normally(client, model):
     assert post(client, "怎麼拍照").get_json()["contact"] is None
+
+
+# ---------------------------------------------------------------- 根據
+def test_sources_for_skin_question(client, model):
+    d = post(client, "毛孔怎麼辦", report=report(created_at="2026-12-10T09:00:00")).get_json()
+    assert d["sources"][0] == {"type": "report", "label": "你的報告（2026-12-10）", "href": "#report"}
+    assert {"type": "knowledge", "label": "指標百科：毛孔", "href": "#knowledge", "key": "pores"} in d["sources"]
+
+
+def test_sources_for_help_question(client, model):
+    d = post(client, "怎麼拍比較準").get_json()
+    assert d["sources"] == [{"type": "help", "label": "網站說明：怎麼拍", "href": None}]
+
+
+def test_sources_list_references(client, model, monkeypatch):
+    monkeypatch.setitem(context.KB["pores"], "refs", [{"label": "某指引", "url": "https://example.org/a"}])
+    d = post(client, "毛孔怎麼辦", report=report()).get_json()
+    assert {"type": "ref", "label": "某指引", "href": "https://example.org/a"} in d["sources"]
+
+
+def test_urgent_and_off_topic_have_no_sources(client, model):
+    assert post(client, "痣變大還流血").get_json()["sources"] == []
+    assert post(client, "今天天氣如何").get_json()["sources"] == []
+
+
+def test_summary_sources(client, model):
+    d = client.post("/api/agent/summary", json={"report": report()}).get_json()
+    assert [s["type"] for s in d["sources"]][:2] == ["report", "knowledge"] and d["sources"][1]["key"] == "red_areas"
+
+
+# ---------------------------------------------------------------- 資料裡沒有的數字
+def test_made_up_number_is_asked_again(client, monkeypatch):
+    answers = iter(["毛孔 25 分，很糟。", "毛孔 30 分，可以改善。"])
+    monkeypatch.setattr(chat, "_answer", lambda *a: next(answers))
+    assert post(client, "毛孔怎麼辦", report=report()).get_json()["answer"] == "毛孔 30 分，可以改善。"
+
+
+def test_made_up_sentence_is_removed(client, monkeypatch):
+    monkeypatch.setattr(chat, "_answer", lambda *a: "毛孔 30 分。持續用 6 個月一定會好。記得防曬。")
+    assert post(client, "毛孔怎麼辦", report=report()).get_json()["answer"] == "毛孔 30 分。記得防曬。"
+
+
+def test_numbers_from_data_and_question_are_fine():
+    assert chat.made_up("8~12 週、SPF30、第 3 次、08 號", chat.numbers("持續 8~12 週 SPF30 第3次 8")) == set()
+    assert chat.made_up("46.0 分", chat.numbers("46 分")) == set()
+    assert chat.numbers("1. 先洗臉\n2、擦乾\n 3) 拍照") == set()
+
+
+def test_chinese_numbers_are_checked():
+    assert chat.numbers("色素沉澱要三到六個月，一兩週會改善，每兩小時補擦，十二週") == {"3", "6", "1", "2", "12"}
+    assert chat.numbers("一定要防曬，十分重要，再拍一次") == {"1"}
+    assert chat.made_up("持續八到十二週", chat.numbers("持續 8~12 週")) == set()
+    assert chat.made_up("通常要三到六個月", chat.numbers("持續 8~12 週")) == {"3", "6"}
+    assert chat.numbers("痘印可能要三到半年") == {"3"}
+
+
+def test_timeline_is_always_given(client, model):
+    post(client, "斑點多久會淡", report=report())
+    assert "要多久：比膚色深幾階的斑，通常要 6~12 個月才會淡" in model["data"]
