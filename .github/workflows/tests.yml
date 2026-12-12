@@ -1,0 +1,44 @@
+# 自動測試：每次開 PR、推到 main 時，GitHub 自動跑全部測試和套件漏洞檢查。
+# 結果在 PR 下面的勾勾 / 叉叉，點進去可以看哪裡失敗。
+name: 測試
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: 跑全部測試
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mongo:                       # 測試用的資料庫 (測試會用獨立的 skinlens_test)
+        image: mongo:7
+        ports: ["27017:27017"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - name: 安裝套件
+        run: uv sync --locked
+      - name: 下載臉部模型 (MediaPipe)
+        run: uv run python scripts/download_models.py
+      - name: 跑測試
+        run: uv run pytest -q
+
+  audit:
+    name: 檢查套件漏洞
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - name: 列出網站用到的套件 (含版本)
+        run: uv export --locked --no-hashes --no-dev --format requirements-txt -o req.txt
+      - name: 用 pip-audit 比對已知漏洞資料庫
+        run: uvx pip-audit -r req.txt --no-deps --disable-pip --progress-spinner off

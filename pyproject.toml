@@ -30,6 +30,11 @@ dev = [
     "pytest>=9.2.0",
 ]
 
+# 測試設定：pythonpath 讓單獨跑一個測試檔 (uv run pytest tests/test_xxx.py) 也找得到 skinlens
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
 # 訓練用 (選用)：uv sync --extra train。RTX 5090 (Blackwell) 需要 CUDA 12.8 以上的 PyTorch
 [[tool.uv.index]]
 name = "pytorch-cu128"
