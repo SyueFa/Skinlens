@@ -122,3 +122,33 @@ def test_security_headers():
 
 def test_cookie_not_secure_without_https():
     assert app.config["SESSION_COOKIE_SECURE"] is False      # http 測試時 Secure 會讓登入失效，只有 HTTPS=1 才開
+
+
+def test_local_ignores_forwarded_ip():
+    """本機直接連線：不相信 X-Forwarded-For (不然改標頭就能躲過次數限制)。"""
+    from skinlens.routes.api import ANALYZE_LIMIT
+    c = app.test_client()
+    for i in range(ANALYZE_LIMIT.limit):
+        c.post("/api/analyze", headers={"X-Forwarded-For": f"10.0.0.{i}"})
+    assert c.post("/api/analyze", headers={"X-Forwarded-For": "10.9.9.9"}).status_code == 429
+
+
+def test_render_reads_real_ip_and_secure_cookie():
+    """在 Render 上 (RENDER=true)：從轉送標頭讀使用者 IP，cookie 只走 HTTPS。設定只在 import 時讀，所以開新的 Python 跑。"""
+    import os, subprocess, sys
+    code = """
+from skinlens import create_app
+from skinlens.routes.api import ANALYZE_LIMIT
+app = create_app(); c = app.test_client()
+assert app.config["SESSION_COOKIE_SECURE"] is True
+for _ in range(ANALYZE_LIMIT.limit):
+    c.post("/api/analyze", headers={"X-Forwarded-For": "1.1.1.1", "X-Forwarded-Proto": "https"})
+assert c.post("/api/analyze", headers={"X-Forwarded-For": "1.1.1.1"}).status_code == 429
+assert c.post("/api/analyze", headers={"X-Forwarded-For": "2.2.2.2"}).status_code == 400   # 別人不受影響
+h = c.get("/", headers={"X-Forwarded-Proto": "https"}).headers
+assert "max-age" in h["Strict-Transport-Security"]
+print("OK")
+"""
+    env = dict(os.environ, RENDER="true", MONGO_DB="skinlens_test")
+    r = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=120)
+    assert r.stdout.strip().endswith("OK"), r.stderr[-1500:]

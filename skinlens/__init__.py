@@ -2,7 +2,8 @@
 from datetime import timedelta
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
-from .config import SECRET_KEY, MAX_UPLOAD_MB, HTTPS
+from werkzeug.middleware.proxy_fix import ProxyFix
+from .config import SECRET_KEY, MAX_UPLOAD_MB, SECURE_COOKIE, TRUST_PROXY
 from .db import init_db
 from .auth import bp as auth_bp, load_current_user, ensure_admin
 from .routes.pages import bp as pages_bp
@@ -36,6 +37,8 @@ def security_headers(resp):
     h.setdefault("X-Content-Type-Options", "nosniff")           # 不准瀏覽器自己猜檔案類型
     h.setdefault("Referrer-Policy", "same-origin")              # 連到別的網站時不帶網址
     h.setdefault("Permissions-Policy", "camera=(self), microphone=(), geolocation=()")   # 只有自己的網頁能開鏡頭
+    if TRUST_PROXY and request.is_secure:                       # 雲端正式網址：之後瀏覽器一律用 https 連
+        h.setdefault("Strict-Transport-Security", "max-age=15552000")
     return resp
 
 
@@ -46,11 +49,13 @@ def create_app():
         MAX_CONTENT_LENGTH=MAX_UPLOAD_MB * 1024 * 1024,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
-        SESSION_COOKIE_SECURE=HTTPS,
+        SESSION_COOKIE_SECURE=SECURE_COOKIE,
         PERMANENT_SESSION_LIFETIME=timedelta(days=14),
         JSON_AS_ASCII=False,
     )
     app.json.ensure_ascii = False
+    if TRUST_PROXY:      # 從轉送伺服器加的標頭讀出使用者真正的 IP 和 https (次數限制才不會把所有人算成同一個)
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=TRUST_PROXY, x_proto=TRUST_PROXY, x_host=TRUST_PROXY)
 
     init_db()
     ensure_admin()

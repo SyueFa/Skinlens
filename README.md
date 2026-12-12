@@ -485,6 +485,8 @@ uv run pytest -q    # 使用獨立的 skinlens_test 資料庫，跑過所有頁�
 2. Render 新增 Web Service，連到這個 repo
 3. Start Command：`uv run python scripts/download_models.py && uv run python app.py`
 4. Environment Variables：`MONGO_URI`、`SECRET_KEY`、`ADMIN_EMAIL`、`ADMIN_PASSWORD`、`PYTHON_VERSION=3.12.6`
+   (`.env` 不會上傳，這些要在 Render 網頁上填；**不要**設 `HTTPS=1`，HTTPS 由 Render 處理)
+5. Render 會自動設 `RENDER=true`，程式就會：從轉送伺服器的標頭讀使用者真正的 IP (次數限制才不會把所有人算成同一個)、登入 cookie 只走 HTTPS。換到其他雲端平台時，自己設 `TRUST_PROXY=1` (前面有幾層轉送伺服器就填幾)
 
 注意：
 - AI 模型檔不進 git，雲端要另外放入，否則會退回傳統演算法
