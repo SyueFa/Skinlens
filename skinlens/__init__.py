@@ -2,13 +2,41 @@
 from datetime import timedelta
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
-from .config import SECRET_KEY, MAX_UPLOAD_MB
+from .config import SECRET_KEY, MAX_UPLOAD_MB, HTTPS
 from .db import init_db
 from .auth import bp as auth_bp, load_current_user, ensure_admin
 from .routes.pages import bp as pages_bp
 from .routes.api import bp as api_bp
 from .routes.admin import bp as admin_bp
 from .routes.agent import bp as agent_bp
+
+
+# 瀏覽器的保護設定。前端的程式、樣式、圖片、模型都放在自己網站上，所以只允許 'self'：
+# wasm-unsafe-eval 給拍照引導的 MediaPipe (WebAssembly)；blob:/data: 是程式自己產生的暫存圖片；
+# HTML 裡有 style="..."，所以樣式要允許 unsafe-inline (樣式不能執行程式)
+CSP = "; ".join([
+    "default-src 'self'",
+    "script-src 'self' 'wasm-unsafe-eval'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "media-src 'self' data: blob:",
+    "connect-src 'self' data: blob:",
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+])
+
+
+def security_headers(resp):
+    h = resp.headers
+    h.setdefault("Content-Security-Policy", CSP)               # 只能載入自己網站的程式，被塞進來的程式碼不會執行
+    h.setdefault("X-Frame-Options", "DENY")                     # 舊瀏覽器：不准別的網站把這裡嵌進去 (點擊劫持)
+    h.setdefault("X-Content-Type-Options", "nosniff")           # 不准瀏覽器自己猜檔案類型
+    h.setdefault("Referrer-Policy", "same-origin")              # 連到別的網站時不帶網址
+    h.setdefault("Permissions-Policy", "camera=(self), microphone=(), geolocation=()")   # 只有自己的網頁能開鏡頭
+    return resp
 
 
 def create_app():
@@ -18,6 +46,7 @@ def create_app():
         MAX_CONTENT_LENGTH=MAX_UPLOAD_MB * 1024 * 1024,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=HTTPS,
         PERMANENT_SESSION_LIFETIME=timedelta(days=14),
         JSON_AS_ASCII=False,
     )
@@ -27,6 +56,7 @@ def create_app():
     ensure_admin()
 
     app.before_request(load_current_user)
+    app.after_request(security_headers)
     for bp in (pages_bp, auth_bp, api_bp, admin_bp, agent_bp):
         app.register_blueprint(bp)
 

@@ -7,6 +7,7 @@ from pymongo import ReturnDocument
 from ..auth import admin_required
 from ..db import users, subjects, images, annotations, analyses, model_versions, lesion_labels, contacts, INDICATORS, oid, now
 from ..services import trainer, lesions
+from ..web import json_body
 
 bp = Blueprint("admin", __name__, url_prefix="/api/admin")
 
@@ -52,8 +53,8 @@ def list_images():
     if request.args.get("unlabeled") == "true":
         labeled_ids = annotations.distinct("image_id")
         q["_id"] = {"$nin": labeled_ids}
-    limit = min(int(request.args.get("limit", 50)), 200)
-    skip = max(int(request.args.get("skip", 0)), 0)
+    limit = min(max(request.args.get("limit", 50, type=int), 1), 200)     # 不是數字時用預設值
+    skip = max(request.args.get("skip", 0, type=int), 0)
     rows = list(images.find(q, {"features": 0}).sort("created_at", -1).skip(skip).limit(limit))
     ann = {}
     for a in annotations.find({"image_id": {"$in": [r["_id"] for r in rows]}}):
@@ -83,11 +84,14 @@ def image_file(image_id):
 
 @bp.post("/annotations")
 def save_annotations():
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     im = _image(d.get("image_id"))
-    annotator = (d.get("annotator") or g.user["email"])[:40]
+    annotator = (d["annotator"] if isinstance(d.get("annotator"), str) and d["annotator"] else g.user["email"])[:40]
+    items = d.get("items", [])
+    if not isinstance(items, list) or not all(isinstance(it, dict) for it in items):
+        return jsonify(error="標註格式錯誤"), 400
     saved = 0
-    for it in d.get("items", []):
+    for it in items:
         ind = it.get("indicator")
         if ind not in INDICATORS:
             return jsonify(error=f"未知的指標 {ind}"), 400
@@ -143,7 +147,7 @@ def _point(p, with_label=False):
 
 @bp.post("/lesions")
 def save_lesions():
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     im = _image(d.get("image_id"))
     ind = _lesion_indicator(d.get("indicator"))
     size = d.get("size")
@@ -152,7 +156,7 @@ def save_lesions():
     try:
         cands = [_point(c, True) for c in d.get("candidates", [])]
         added = [_point(p) for p in d.get("added", [])]
-    except (TypeError, ValueError, KeyError):
+    except (TypeError, ValueError, KeyError, AttributeError):
         return jsonify(error="標註格式錯誤"), 400
     doc = {"size": [int(size[0]), int(size[1])], "candidates": cands, "added": added, "updated_at": now()}
     lesion_labels.update_one({"image_id": im["_id"], "indicator": ind, "annotator": g.user["email"]},

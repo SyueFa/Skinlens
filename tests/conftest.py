@@ -5,3 +5,13 @@ import os
 os.environ["MONGO_DB"] = "skinlens_test"
 os.environ["ADMIN_EMAIL"] = "admin@test.local"
 os.environ["ADMIN_PASSWORD"] = "admin-pass-123"
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _clear_analyze_limit():
+    """每個測試重新計算分析次數 (全部測試加起來會超過同一個 IP 的上限)。"""
+    from skinlens.routes.api import ANALYZE_LIMIT
+    ANALYZE_LIMIT._hits.clear()
+    yield
