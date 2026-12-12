@@ -225,3 +225,70 @@ def test_wrong_direction_is_replaced(client, monkeypatch, bad):
 def test_right_direction_is_kept(client, monkeypatch, good):
     monkeypatch.setattr(chat, "_opener", _Fake({"message": {"content": good}}))
     assert post(client, "分數怎麼看").get_json()["answer"] == good
+
+
+# ---------------------------------------------------------------- 多次紀錄的走勢
+def test_trend(client, model, member):
+    for days, red in ((60, 30), (40, 38), (20, 44)):
+        save(member, report({"red_areas": red}), days)
+    post(client, "這幾個月有越來越好嗎", report=report({"red_areas": 52}))
+    assert "【這幾次的走勢】" in model["data"] and "紅色區：30 → 38 → 44 → 52 分，第一次到這次進步 22 分" in model["data"]
+    assert "能比的最近 4 次" in model["data"]
+
+
+def test_trend_needs_three(client, model, member):
+    save(member, report({"red_areas": 40}), 30)
+    post(client, "這幾個月有越來越好嗎", report=report())
+    assert "【和上次比】" in model["data"] and "走勢" not in model["data"]
+
+
+def test_trend_skips_other_phones(client, model, member):
+    for days, dev in ((60, "Pixel"), (40, "iPhone"), (20, "iPhone"), (10, "iPhone")):
+        save(member, report({"pores": days}, quality={"device": dev}), days)
+    post(client, "最近幾次的趨勢", report=report(quality={"device": "iPhone"}))
+    assert "能比的最近 4 次" in model["data"] and "另外有 1 次" in model["data"]
+
+
+# ---------------------------------------------------------------- 拍攝提醒
+def test_quality_says_what_to_redo(client, model):
+    post(client, "我的結果怎麼樣", report=report(quality={"warnings": ["光線不均：左右臉亮度差約 2.5 倍"]}))
+    assert "光線不均，陰影可能被誤判成斑點或皺紋，斑點、皺紋、棕色斑可能不準，下次面向窗戶" in model["data"]
+
+
+# ---------------------------------------------------------------- 分析完的總結
+def test_summary(client, model):
+    d = client.post("/api/agent/summary", json={"report": report()}).get_json()
+    assert d["answer"] == "好的" and model["question"] == context.SUMMARY_QUESTION
+    assert "最好的一項：皺紋 78 分" in model["data"] and "最該改善的一項：紅色區 46 分" in model["data"]
+    assert "暫停 A 醇" in model["data"] and d["links"] == []
+
+
+def test_summary_without_model(client, monkeypatch):
+    monkeypatch.setattr(chat, "_opener", _Fake(urllib.error.URLError("連不上")))
+    rep = report({"red_areas": 90}, quality={"warnings": ["影像模糊，細紋與毛孔可能偵測不準"]})
+    d = client.post("/api/agent/summary", json={"report": rep})
+    assert d.status_code == 200
+    a = d.get_json()
+    assert a["answer"].startswith("最好的是紅色區，90 分。最該改善的是毛孔，30 分。")
+    assert "照片偏模糊" in a["answer"] and a["links"] == [{"label": "重拍一次", "href": "#capture"}]
+
+
+def test_summary_without_report(client, model):
+    d = client.post("/api/agent/summary", json={}).get_json()
+    assert "還沒有分析結果" in d["answer"] and d["links"][0]["href"] == "#capture" and "question" not in model
+
+
+# ---------------------------------------------------------------- 聯絡表單草稿
+def test_contact_when_asked(client, model):
+    d = post(client, "可以找真人客服嗎", history=[{"role": "user", "content": "帳號被盜怎麼辦"}], page="account").get_json()
+    assert d["contact"]["topic"] == "其他"
+    assert d["contact"]["message"] == "我先問了小幫手：帳號被盜怎麼辦\n我的問題：可以找真人客服嗎\n當時在的頁面：#account"
+
+
+def test_contact_when_unsure(client, monkeypatch):
+    monkeypatch.setattr(chat, "ask", lambda *a, **k: "這我不確定，資料裡沒有。")
+    assert post(client, "拍照時可以戴眼鏡嗎").get_json()["contact"]["topic"] == "拍照問題"
+
+
+def test_no_contact_normally(client, model):
+    assert post(client, "怎麼拍照").get_json()["contact"] is None
