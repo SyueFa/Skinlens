@@ -21,7 +21,7 @@ jobs:
         ports: ["27017:27017"]
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
       - name: 安裝套件
@@ -37,7 +37,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - name: 列出網站用到的套件 (含版本)
         run: uv export --locked --no-hashes --no-dev --format requirements-txt -o req.txt
       - name: 用 pip-audit 比對已知漏洞資料庫
