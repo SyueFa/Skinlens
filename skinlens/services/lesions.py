@@ -9,13 +9,13 @@
 """
 from __future__ import annotations
 import base64
-from pathlib import Path
 
 import cv2
 import numpy as np
 
 from ..db import images, lesion_labels
 from .analyzer import extract
+from .. import storage
 
 INDICATORS = {"spots": "斑點", "brown_spots": "棕色斑", "pores": "毛孔"}   # 可以一顆一顆數的指標
 MATCH_MIN_PX = 4.0       # 比對容許距離：max(答案半徑 × MATCH_R, MATCH_MIN_PX)
@@ -31,7 +31,10 @@ def candidates(mask) -> list[dict]:
 
 def detect(image_doc, indicator):
     """重跑一次完整分析 → (前處理結果, 候選點)。"""
-    pp, results, _ = extract(Path(image_doc["raw_path"]).read_bytes(), image_doc.get("lighting") or "standard")
+    data = storage.read(image_doc, "raw")
+    if not data:
+        raise ValueError("找不到這張照片的檔案")
+    pp, results, _ = extract(data, image_doc.get("lighting") or "standard")
     return pp, candidates(results[indicator]["mask"])
 
 
@@ -86,8 +89,8 @@ def evaluate(indicator=None):
     for doc in lesion_labels.find(q):
         ind = doc["indicator"]
         o = out.setdefault(ind, {"name": INDICATORS.get(ind, ind), "images": 0, "skipped": 0, "tp": 0, "pred": 0, "truth": 0})
-        im = images.find_one({"_id": doc["image_id"]}, {"raw_path": 1, "lighting": 1})
-        if not im or not Path(im["raw_path"]).exists():
+        im = images.find_one({"_id": doc["image_id"]}, {"raw_path": 1, "raw_id": 1, "lighting": 1})
+        if not im or not storage.has(im, "raw"):
             o["skipped"] += 1; continue
         pp, preds = detect(im, ind)
         if list(pp["face"].shape[1::-1]) != list(doc.get("size", [])):

@@ -19,13 +19,15 @@ app.testing = True
 
 @pytest.fixture(autouse=True, scope="module")
 def _cleanup():
-    """跑完刪掉這裡建立的帳號、分析紀錄與縮圖 (test_app.py 會統計會員人數；縮圖存在真正的 data/history)。"""
+    """跑完刪掉這裡建立的帳號、分析紀錄與照片 (test_app.py 會統計會員人數；照片存在測試資料庫的 GridFS)。"""
     yield
     ids = [u["_id"] for u in users.find({"email": {"$regex": r"^acc-[0-9a-f]{8}@test\.local$"}}, {"_id": 1})]
-    for a in analyses.find({"user_id": {"$in": ids}}, {"thumb_path": 1, "photo_path": 1}):
-        for k in ("thumb_path", "photo_path"):
-            if a.get(k):
-                Path(a[k]).unlink(missing_ok=True)
+    from skinlens import storage
+    from skinlens.services.analyzer import PHOTO_FIELDS
+    for a in analyses.find({"user_id": {"$in": ids}}, PHOTO_FIELDS):
+        storage.remove(a, "thumb", "photo")
+    for u in users.find({"_id": {"$in": ids}, "avatar_id": {"$exists": True}}, {"avatar_id": 1}):
+        storage.delete(u["avatar_id"])
     analyses.delete_many({"user_id": {"$in": ids}})
     users.delete_many({"_id": {"$in": ids}})
 
@@ -157,18 +159,22 @@ def test_save_rules():
     r1, r2 = save(c), save(c)
     assert r1.status_code == r2.status_code == 201 and r1.get_json()["id"] == r2.get_json()["id"]   # 重按只存一筆
     aid = r1.get_json()["id"]
+    from skinlens import storage
     doc = A.find_one({"_id": __import__("bson").ObjectId(aid)})
-    photo = Path(doc["photo_path"])
-    assert photo.exists() and Path(doc["thumb_path"]).exists()
-    assert not Image.open(photo).getexif()                                                 # 原圖不留 EXIF (GPS)
+    assert "photo_path" not in doc and "thumb_path" not in doc                             # 照片存資料庫，不存本機
+    photo = storage.get(doc["photo_id"])
+    assert photo and storage.get(doc["thumb_id"])
+    assert not Image.open(io.BytesIO(photo)).getexif()                                     # 原圖不留 EXIF (GPS)
     assert c.get(f"/api/history/{aid}/image").status_code == 200
     c.delete(f"/api/history/{aid}")
-    assert not photo.exists()                                                              # 刪紀錄連原圖一起刪
+    assert storage.get(doc["photo_id"]) is None and storage.get(doc["thumb_id"]) is None   # 刪紀錄連照片一起刪
 
     # 刪除我的資料：紀錄、照片、頭像都刪
     _, aid2 = _analyze_and_save(c)
-    p2 = Path(A.find_one({"_id": __import__("bson").ObjectId(aid2)})["photo_path"])
+    p2 = A.find_one({"_id": __import__("bson").ObjectId(aid2)})["photo_id"]
     c.put("/api/auth/avatar", data={"avatar": (io.BytesIO(_jpeg(300, 300)), "a.jpg")})
+    av = users.find_one({"email": c.get("/api/auth/me").get_json()["user"]["email"]})["avatar_id"]
     r = c.delete("/api/auth/data").get_json()
-    assert r["deleted"] == 1 and r["user"]["avatar"] is None and not p2.exists()
+    assert r["deleted"] == 1 and r["user"]["avatar"] is None
+    assert storage.get(p2) is None and storage.get(av) is None                            # 照片、頭像都從資料庫刪掉
     assert c.get("/api/history").get_json() == [] and c.get("/api/auth/avatar").status_code == 404

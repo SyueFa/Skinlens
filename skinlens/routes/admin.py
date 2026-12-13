@@ -1,12 +1,12 @@
 """後台 API (限管理員)：統計、照片標註、模型訓練、匯出資料。"""
 import csv
 import io
-import os
 from flask import Blueprint, request, jsonify, send_file, abort, Response, g
 from pymongo import ReturnDocument
 from ..auth import admin_required
 from ..db import users, subjects, images, annotations, analyses, model_versions, lesion_labels, contacts, INDICATORS, oid, now
 from ..services import trainer, lesions
+from .. import storage
 from ..web import json_body
 
 bp = Blueprint("admin", __name__, url_prefix="/api/admin")
@@ -76,10 +76,10 @@ def _image(image_id):
 @bp.get("/images/<image_id>/file")
 def image_file(image_id):
     im = _image(image_id)
-    path = im["processed_path"] if request.args.get("kind", "processed") == "processed" else im["raw_path"]
-    if not os.path.exists(path):
+    data = storage.read(im, "processed" if request.args.get("kind", "processed") == "processed" else "raw")
+    if not data:
         abort(404)
-    return send_file(path, mimetype="image/jpeg")
+    return send_file(io.BytesIO(data), mimetype="image/jpeg")
 
 
 @bp.post("/annotations")
@@ -122,7 +122,7 @@ def lesion_candidates(image_id):
     """重跑偵測 → 臉部影像 + 候選點；有存過的標註一起回傳 (候選點以存檔為準，避免演算法改了對不上)。"""
     im = _image(image_id)
     ind = _lesion_indicator(request.args.get("indicator", "spots"))
-    if not os.path.exists(im["raw_path"]):
+    if not storage.has(im, "raw"):
         abort(404)
     try:
         pp, cands = lesions.detect(im, ind)
@@ -184,9 +184,7 @@ def lesion_eval():
 def delete_image(image_id):
     """受測者要求刪除資料時使用 (個資法)。"""
     im = _image(image_id)
-    for p in (im.get("raw_path"), im.get("processed_path")):
-        if p and os.path.exists(p):
-            os.remove(p)
+    storage.remove(im, "raw", "processed")
     annotations.delete_many({"image_id": im["_id"]})
     lesion_labels.delete_many({"image_id": im["_id"]})
     analyses.update_many({"image_id": im["_id"]}, {"$set": {"image_id": None}})
