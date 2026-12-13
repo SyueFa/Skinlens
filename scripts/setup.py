@@ -42,6 +42,10 @@ def download():
         download_models.get_web()
     except OSError as e:
         print(f"[--] 拍照引導的檔案下載失敗，拍照時會改成照時間倒數：{e}")
+    try:
+        download_models.get_ai()
+    except OSError as e:
+        print(f"[--] 皺紋、痘痘 AI 模型下載失敗，會改用傳統演算法：{e}")
     print("[OK] 臉部模型")
     return True
 
@@ -64,7 +68,7 @@ def check_optional():
         if (ROOT / "models" / name).exists():
             print(f"[OK] {what} AI 模型")
         else:
-            print(f"[--] 沒有 models/{name}，{what}會改用傳統演算法，準確度較低 (可以不裝)")
+            print(f"[--] 沒有 models/{name}，{what}會改用傳統演算法，準確度較低 (執行 uv run python scripts/download_models.py 下載)")
     url, model = os.environ.get("OLLAMA_URL", "http://localhost:11434").rstrip("/"), os.environ.get("AGENT_MODEL", "qwen3.5:4b")
     try:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))

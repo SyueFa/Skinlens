@@ -73,7 +73,7 @@ uv run python app.py              # 打開 http://localhost:5000
 
 | 功能 | 怎麼加 | 沒有時 |
 |---|---|---|
-| 皺紋、痘痘 AI 模型 | 把 `wrinkle_seg.onnx`、`acne_seg.onnx` 放進 `models/`，重新啟動 (檔案不在 git 裡，要另外取得) | 改用傳統演算法，準確度較低 |
+| 皺紋、痘痘 AI 模型 | 安裝時會自動下載；也可以執行 `uv run python scripts/download_models.py`，從 [GitHub Release models-v1](https://github.com/SyueFa/Skinlens/releases/tag/models-v1) 下載到 `models/` (各約 98 MB，不在 git 裡)，重新啟動 | 改用傳統演算法，準確度較低 |
 | AI 小幫手 | 安裝 [Ollama](https://ollama.com)，執行 `ollama pull qwen3.5:4b` (約 3.4 GB) | 小幫手不能用，其他功能照常 |
 
 ### 遇到問題
@@ -470,7 +470,8 @@ uv run python scripts/import_ffhq_wrinkle.py <images 資料夾> <manual_wrinkle_
 # Kaggle：https://www.kaggle.com/datasets/killa92/facial-skin-analysis-and-type-classification
 uv run python scripts/import_kaggle_skin.py <資料集資料夾>   # 例：datasets/skin_type_classification_dataset
 uv run python scripts/fit_chromophore.py
-# AI 皺紋分割 (模型檔約 98MB 不放 git；沒有時會自動退回傳統 Frangi 演算法)
+# AI 皺紋分割 (模型檔約 98MB 不放 git，發布在 GitHub Release；沒有時會自動退回傳統 Frangi 演算法)
+# 自己重新訓練的話，換掉 Release 上的檔案後要更新 scripts/download_models.py 的 AI_MODELS (SHA-256)
 uv run python scripts/prepare_wrinkle_seg.py
 uv run --extra train python scripts/train_wrinkle_seg.py
 uv run --extra train python scripts/export_wrinkle_onnx.py
@@ -514,7 +515,7 @@ uv run pytest -q    # 使用獨立的 skinlens_test 資料庫，跑過所有頁�
 5. Render 會自動設 `RENDER=true`，程式就會：從轉送伺服器的標頭讀使用者真正的 IP (次數限制才不會把所有人算成同一個)、登入 cookie 只走 HTTPS。換到其他雲端平台時，自己設 `TRUST_PROXY=1` (前面有幾層轉送伺服器就填幾)
 
 注意：
-- AI 模型檔不進 git，雲端要另外放入，否則會退回傳統演算法
+- AI 模型檔不進 git：部署時執行 `uv run python scripts/download_models.py` 會從 GitHub Release 下載，否則會退回傳統演算法
 - Render 免費方案只有 512 MB 記憶體、閒置會休眠；影像分析 (MediaPipe + ONNX Runtime + 最大 4096 px 的照片) 可能超過，部署前要先實測，必要時升級方案
 - 頭像、歷史縮圖等存在 `data/` 的檔案，在 Render 重啟或重新部署後會消失
 
