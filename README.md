@@ -64,6 +64,7 @@ Windows、macOS (Apple 晶片，macOS 14 以上)、Linux 都可以在自己的�
 | 匯入的公開資料集訓練照片 (FFHQ-Wrinkle、Kaggle 等，約 1.4 GB) | 本機 `data/uploads`、`data/processed`，資料庫只存路徑 | 留在本機 (放不進 Atlas 免費方案的 512 MB)，只有訓練、評估腳本會用到 |
 
 - Atlas 免費方案 512 MB：目前資料約 5 MB；每筆會員紀錄的原圖約 1~3 MB，大約可以存 200~300 筆
+- 本機的資料庫要搬到 Atlas：`.env` 改好 `MONGO_URI` 後執行 `uv run python scripts/migrate_to_atlas.py` (只列出兩邊的資料)，確認後加 `--copy` 複製 (線上同名資料庫要是空的)
 - 舊版存在本機 `data/history`、`data/avatars` 的照片，執行 `uv run python scripts/migrate_photos_to_db.py` 搬進資料庫 (先加 `--dry-run` 看會搬什麼；本機檔案預設保留當備份，確認網站正常後可以加 `--delete-local` 刪掉)
 - 自動測試一律用本機的 `skinlens_test` 資料庫，不會在 Atlas 建立或清空資料 (`tests/conftest.py`)；要用別的測試資料庫可以設 `TEST_MONGO_URI`
 
@@ -176,6 +177,7 @@ scripts/
   eval_color_norm.py           校色評估 (合成燈光 / 手機色偏後能不能校回同一個顏色)
   reextract_features.py        演算法改動後重新計算全部特徵 (--workers 多程序平行)
   migrate_photos_to_db.py      把舊版存在本機 data/ 的會員照片、頭像搬進資料庫 (GridFS)
+  migrate_to_atlas.py          把本機整個資料庫 (含 GridFS 照片、索引) 複製到 .env 指定的 Atlas；不加參數只列出兩邊的資料
   compare_features.py          新特徵的對照實驗 (重複 10 次分組)
   prepare_wrinkle_seg.py       皺紋分割資料準備 (轉到臉部座標、切分)
   train_wrinkle_seg.py         U-Net 皺紋分割訓練與評分
