@@ -9,7 +9,7 @@ Skinlens 的**程式碼**用 MIT 授權 (見 [LICENSE](LICENSE))。
 |---|---|
 | `models/` 裡的 `.json` 檔 (校準、族群常模、評估結果等) | FFHQ、FFHQ-Aging、FFHQ-Wrinkle，以及下面列的其他資料集 |
 | `models/side_norms.json` (側臉計分標準，產生後才有) | FFHQ |
-| `wrinkle_seg.onnx` (皺紋 AI 模型，不在 git 裡，另外發布) | FFHQ-Wrinkle |
+| `wrinkle_seg.onnx` (皺紋 AI 模型，不在 git 裡，發布在 [GitHub Release models-v1](https://github.com/SyueFa/Skinlens/releases/tag/models-v1)) | FFHQ-Wrinkle |
 | `docs/images/wrinkle_seg_test.jpg` (範例照片) | FFHQ 照片 + FFHQ-Wrinkle 遮罩 |
 
 這些檔案以 [創用 CC 姓名標示-非商業性-相同方式分享 4.0 國際 (CC BY-NC-SA 4.0)](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant) 授權：
@@ -22,7 +22,7 @@ Skinlens 的**程式碼**用 MIT 授權 (見 [LICENSE](LICENSE))。
 
 ## 2. 痘痘 AI 模型
 
-`acne_seg.onnx` (不在 git 裡，另外發布) 是用 ACNE04 的照片和 Acne04-v2 的標註訓練的。ACNE04 只開放學術用途，所以這個模型**只能用在學術研究和非商業用途**，並要註明下面的原始資料集。
+`acne_seg.onnx` (不在 git 裡，發布在 [GitHub Release models-v1](https://github.com/SyueFa/Skinlens/releases/tag/models-v1)) 是用 ACNE04 的照片和 Acne04-v2 的標註訓練的。ACNE04 只開放學術用途，所以這個模型**只能用在學術研究和非商業用途**，並要註明下面的原始資料集。
 
 ## 3. 第三方檔案
 
