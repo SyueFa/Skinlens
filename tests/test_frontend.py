@@ -29,10 +29,12 @@ KEYS = ["spots", "wrinkles", "texture", "pores", "brown_spots", "red_areas"]
 def _cleanup():
     yield
     ids = [u["_id"] for u in users.find({"email": {"$regex": r"^fe-[0-9a-f]{8}@test\.local$"}}, {"_id": 1})]
-    for a in analyses.find({"user_id": {"$in": ids}}, {"thumb_path": 1, "photo_path": 1}):
-        for k in ("thumb_path", "photo_path"):
-            if a.get(k):
-                Path(a[k]).unlink(missing_ok=True)
+    from skinlens import storage
+    from skinlens.services.analyzer import PHOTO_FIELDS
+    for a in analyses.find({"user_id": {"$in": ids}}, PHOTO_FIELDS):
+        storage.remove(a, "thumb", "photo")
+    for u in users.find({"_id": {"$in": ids}, "avatar_id": {"$exists": True}}, {"avatar_id": 1}):
+        storage.delete(u["avatar_id"])
     analyses.delete_many({"user_id": {"$in": ids}})
     users.delete_many({"_id": {"$in": ids}})
 

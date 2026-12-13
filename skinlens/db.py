@@ -8,6 +8,8 @@ annotations        人工標註 = 訓練答案                 image_id, indicat
 analyses           每次分析結果 (會員歷史、同齡百分位)  user_id, age, lighting, overall_score, results, report
 model_versions     訓練紀錄                            name, metrics, n_samples
 lesion_labels      逐顆病灶標註 (斑點、毛孔的正確答案)  image_id, indicator, annotator, size, candidates, added
+contacts           聯絡表單的訊息                       name, email, topic, message, created_at
+files.files/chunks 網站使用者的照片 (GridFS，storage.py)  會員紀錄原圖與縮圖、頭像、同意提供的訓練照片
 """
 from datetime import datetime, timezone
 from bson import ObjectId

@@ -38,8 +38,8 @@ SECURE_COOKIE = os.environ.get("SECURE_COOKIE", "1" if (HTTPS or TRUST_PROXY) el
 DATA_DIR = BASE_DIR / "data"
 UPLOAD_DIR = DATA_DIR / "uploads"        # 原始照片 (同意用於訓練者)
 PROC_DIR = DATA_DIR / "processed"        # 前處理後 (對齊/校色) 照片
-HISTORY_DIR = DATA_DIR / "history"       # 會員歷史紀錄縮圖
-AVATAR_DIR = DATA_DIR / "avatars"        # 會員頭像 (256×256 JPEG，不含 EXIF)
+HISTORY_DIR = DATA_DIR / "history"       # 舊版會員紀錄照片 (現在存資料庫 GridFS，見 storage.py；只讀舊檔)
+AVATAR_DIR = DATA_DIR / "avatars"        # 舊版會員頭像 (現在存資料庫 GridFS；只讀舊檔)
 MODEL_DIR = BASE_DIR / "models"          # 臉部偵測模型 + 訓練好的模型
 # 本機測試用：有設定時，勾選「同意」的照片改存到這個資料夾 (原圖、睜眼影格、側臉、分數)，不進資料庫。
 # app.py 的 HTTPS=1 (手機測試) 模式預設存到 informations/ (不進 git)

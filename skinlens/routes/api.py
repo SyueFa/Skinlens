@@ -1,12 +1,13 @@
 """使用者 API：膚況分析、歷史紀錄、指標知識庫。"""
+import io
 import json
-import os
 import re
 from flask import Blueprint, request, jsonify, g, send_file, abort
 from ..auth import login_required
 from ..db import analyses, contacts, LIGHTINGS, now, oid
 from ..analysis.knowledge import INDICATORS as KB, LEVELS, GENERAL_TIPS, DISCLAIMER
 from ..services import analyzer
+from .. import storage
 from ..web import RateLimit, client_ip, json_body, text, wait_text
 
 bp = Blueprint("api", __name__, url_prefix="/api")
@@ -119,7 +120,7 @@ def _absolute(k, v):
 def history_detail(aid):
     a = _own(aid)
     return jsonify({**a["report"], "id": str(a["_id"]), "created_at": a["created_at"].isoformat(),
-                    "has_image": bool(a.get("thumb_path"))})
+                    "has_image": storage.has(a, "thumb")})
 
 
 @bp.post("/history")
@@ -147,9 +148,10 @@ def history_save():
 @login_required
 def history_image(aid):
     a = _own(aid)
-    if not a.get("thumb_path") or not os.path.exists(a["thumb_path"]):
+    data = storage.read(a, "thumb")
+    if not data:
         abort(404)
-    return send_file(a["thumb_path"], mimetype="image/jpeg")
+    return send_file(io.BytesIO(data), mimetype="image/jpeg")
 
 
 def _delete_analysis(a):
@@ -167,7 +169,7 @@ def history_delete(aid):
 @login_required
 def history_delete_all():
     """個資法：使用者可以一次刪除自己全部的分析紀錄與照片。"""
-    rows = list(analyses.find({"user_id": g.user["_id"]}, {"thumb_path": 1, "photo_path": 1}))
+    rows = list(analyses.find({"user_id": g.user["_id"]}, analyzer.PHOTO_FIELDS))
     for a in rows:
         _delete_analysis(a)
     return jsonify(ok=True, deleted=len(rows))

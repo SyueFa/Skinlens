@@ -12,6 +12,7 @@ from pymongo.errors import DuplicateKeyError
 from werkzeug.security import generate_password_hash, check_password_hash
 from .db import users, now, oid
 from .config import ADMIN_EMAIL, ADMIN_PASSWORD, AVATAR_DIR
+from . import storage
 from .web import RateLimit, client_ip, json_body, text, wait_text
 
 bp = Blueprint("auth", __name__, url_prefix="/api/auth")
@@ -199,7 +200,15 @@ def change_password():
 
 
 def _avatar_path(u):
+    """舊版頭像存在本機 data/avatars (搬上資料庫前的相容)。"""
     return AVATAR_DIR / f"{u['_id']}.jpg"
+
+
+def _drop_avatar(u):
+    """刪掉頭像：資料庫 (GridFS) 裡的和舊版本機檔案都刪。"""
+    if u.get("avatar_id"):
+        storage.delete(u["avatar_id"])
+    _avatar_path(u).unlink(missing_ok=True)
 
 
 @bp.put("/avatar")
@@ -220,16 +229,19 @@ def upload_avatar():
         im = ImageOps.fit(ImageOps.exif_transpose(im).convert("RGB"), (AVATAR_SIZE, AVATAR_SIZE), Image.LANCZOS)
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
         return jsonify(error="這個檔案不是可以讀取的圖片，請改用 JPG 或 PNG"), 415
-    im.save(_avatar_path(g.user), "JPEG", quality=88)
-    users.update_one({"_id": g.user["_id"]}, {"$set": {"avatar_ver": int(time.time() * 1000)}})
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=88)
+    _drop_avatar(g.user)                                       # 換頭像：舊的刪掉，資料庫只留一張
+    users.update_one({"_id": g.user["_id"]}, {"$set": {"avatar_id": storage.put(buf.getvalue(), "avatar", g.user["_id"]),
+                                                      "avatar_ver": int(time.time() * 1000)}})
     return jsonify(user=public_user(users.find_one({"_id": g.user["_id"]})))
 
 
 @bp.delete("/avatar")
 @login_required
 def delete_avatar():
-    _avatar_path(g.user).unlink(missing_ok=True)
-    users.update_one({"_id": g.user["_id"]}, {"$unset": {"avatar_ver": ""}})
+    _drop_avatar(g.user)
+    users.update_one({"_id": g.user["_id"]}, {"$unset": {"avatar_ver": "", "avatar_id": ""}})
     return jsonify(user=public_user(users.find_one({"_id": g.user["_id"]})))
 
 
@@ -238,12 +250,12 @@ def delete_avatar():
 def delete_my_data():
     """刪除我的資料 (個資法)：全部分析紀錄、紀錄的照片 (原圖、縮圖) 與頭像。帳號本身保留。"""
     from .db import analyses
-    from .services.analyzer import delete_analysis
-    rows = list(analyses.find({"user_id": g.user["_id"]}, {"thumb_path": 1, "photo_path": 1}))
+    from .services.analyzer import delete_analysis, PHOTO_FIELDS
+    rows = list(analyses.find({"user_id": g.user["_id"]}, PHOTO_FIELDS))
     for a in rows:
         delete_analysis(a)
-    _avatar_path(g.user).unlink(missing_ok=True)
-    users.update_one({"_id": g.user["_id"]}, {"$unset": {"avatar_ver": ""}})
+    _drop_avatar(g.user)
+    users.update_one({"_id": g.user["_id"]}, {"$unset": {"avatar_ver": "", "avatar_id": ""}})
     return jsonify(ok=True, deleted=len(rows), user=public_user(users.find_one({"_id": g.user["_id"]})))
 
 
@@ -251,9 +263,12 @@ def delete_my_data():
 @login_required
 def get_avatar():
     """只回傳本人的頭像。Cache-Control: private (不能被共用快取存起來)；網址帶版本號，換頭像就會換網址。"""
-    p = _avatar_path(g.user)
-    if not g.user.get("avatar_ver") or not p.exists():
+    data = None
+    if g.user.get("avatar_ver"):
+        p = _avatar_path(g.user)
+        data = storage.get(g.user["avatar_id"]) if g.user.get("avatar_id") else (p.read_bytes() if p.exists() else None)
+    if not data:
         return jsonify(error="沒有頭像"), 404
-    r = send_file(io.BytesIO(p.read_bytes()), mimetype="image/jpeg")   # 先讀進記憶體：Windows 上檔案開著就不能換、刪
+    r = send_file(io.BytesIO(data), mimetype="image/jpeg")
     r.headers["Cache-Control"] = "private, max-age=86400"
     return r

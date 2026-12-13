@@ -18,9 +18,13 @@ def _init_worker():
 def _extract(job):
     """在子程序計算一張照片的特徵；資料庫只由主程序寫入。"""
     from skinlens.services.analyzer import extract
-    _id, raw_path, lighting = job
+    from skinlens import storage
+    _id, doc, lighting = job
     try:
-        _, _, feats = extract(Path(raw_path).read_bytes(), lighting or "standard")
+        data = storage.read(doc, "raw")     # 匯入的公開資料集在本機 (raw_path)，網站同意提供的在資料庫 (raw_id)
+        if data is None:
+            raise FileNotFoundError("找不到照片檔")
+        _, _, feats = extract(data, lighting or "standard")
         return _id, feats, None
     except (ValueError, FileNotFoundError) as e:
         return _id, None, str(e)
@@ -38,7 +42,8 @@ def main():
     if a.skip_done:
         # 特徵名稱本身含有「.」(例如 chromo.hemoglobin_mean)，不能寫成 features.xxx 路徑查詢，要用 $getField
         q["$expr"] = {"$eq": [{"$type": {"$getField": {"field": a.skip_done, "input": "$features"}}}, "missing"]}
-    jobs = [(d["_id"], d["raw_path"], d.get("lighting")) for d in images.find(q, {"raw_path": 1, "lighting": 1})]
+    jobs = [(d["_id"], {k: d.get(k) for k in ("raw_path", "raw_id")}, d.get("lighting"))
+            for d in images.find(q, {"raw_path": 1, "raw_id": 1, "lighting": 1})]
     total = len(jobs)
     ok = fail = 0
     if a.workers > 1:

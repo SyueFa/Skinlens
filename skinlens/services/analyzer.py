@@ -9,7 +9,8 @@ import json
 from datetime import datetime
 from pathlib import Path
 from itsdangerous import URLSafeTimedSerializer
-from ..config import UPLOAD_DIR, PROC_DIR, HISTORY_DIR, CONSENT_SAVE_DIR, BASE_DIR, SECRET_KEY, SIDE_SCORE
+from ..config import UPLOAD_DIR, PROC_DIR, CONSENT_SAVE_DIR, BASE_DIR, SECRET_KEY, SIDE_SCORE
+from .. import storage
 from ..db import subjects, images, analyses, now
 from ..analysis.preprocess import load_image, preprocess, apply_color, device_model
 from ..analysis import color
@@ -288,9 +289,19 @@ def _percentiles(results, age, gender, lighting):
             for k, r in results.items() if k in g["q"]}, info      # 常模是正臉的，所以用正臉的嚴重度比
 
 
-def store_training_image(data, pp, feats, lighting, subject_code=None, source="upload", subject_info=None, group=None):
+def _jpeg(img, quality):
+    ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, quality])
+    if not ok:
+        raise ValueError("影像存檔失敗")
+    return buf.tobytes()
+
+
+def store_training_image(data, pp, feats, lighting, subject_code=None, source="upload", subject_info=None, group=None,
+                         in_db=False):
     """把照片存進訓練資料池 (images)。同一張照片 (sha256 相同) 只存一次。回傳 image _id。
-    group：同一張原始照片的不同副本給相同的值，訓練時交叉驗證會把它們分在同一組 (避免資料洩漏)。"""
+    group：同一張原始照片的不同副本給相同的值，訓練時交叉驗證會把它們分在同一組 (避免資料洩漏)。
+    in_db：True = 照片存進資料庫 (GridFS，網站上「同意提供」的照片，跟著資料庫上線)；
+           False = 存本機 data/uploads、data/processed (匯入公開資料集的腳本，量大放不進 Atlas 免費方案)。"""
     sha = hashlib.sha256(data).hexdigest()
     found = images.find_one({"sha256": sha}, {"_id": 1})
     if found:
@@ -300,12 +311,16 @@ def store_training_image(data, pp, feats, lighting, subject_code=None, source="u
     subjects.update_one({"code": code}, {"$setOnInsert": {"code": code, **(subject_info or {}), "consent": True,
                                                           "created_at": now()}}, upsert=True)
     subj = subjects.find_one({"code": code}, {"_id": 1})
-    raw_p, proc_p = UPLOAD_DIR / f"{sha[:16]}.jpg", PROC_DIR / f"{sha[:16]}.jpg"
-    raw_p.write_bytes(data)
-    cv2.imwrite(str(proc_p), pp["face"])
+    if in_db:
+        files = {"raw_id": storage.put(data, "raw"), "processed_id": storage.put(_jpeg(pp["face"], 95), "processed")}
+    else:
+        raw_p, proc_p = UPLOAD_DIR / f"{sha[:16]}.jpg", PROC_DIR / f"{sha[:16]}.jpg"
+        raw_p.write_bytes(data)
+        cv2.imwrite(str(proc_p), pp["face"])
+        files = {"raw_path": str(raw_p), "processed_path": str(proc_p)}
     split = (["train"] * 8 + ["val", "test"])[int(sha[:2], 16) % 10]   # 依 hash 固定切分
     return images.insert_one({
-        "subject_id": subj["_id"], "sha256": sha, "raw_path": str(raw_p), "processed_path": str(proc_p),
+        "subject_id": subj["_id"], "sha256": sha, **files,
         "lighting": lighting, "quality": pp["quality"], "features": feats, "split": split, "source": source,
         "group": group,
         "created_at": now()}).inserted_id
@@ -540,7 +555,7 @@ def analyze(data: bytes, lighting="standard", age=None, gender=None, skin_type=N
         save_capture_local(data, frames, sides, pp, results, report, device, all_shots)
         consent = False
     elif consent:
-        image_id = store_training_image(data, pp, feats, lighting,
+        image_id = store_training_image(data, pp, feats, lighting, in_db=True,
                                         subject_info={"age": age, "gender": gender, "skin_type": skin_type})
     doc = {"lighting": lighting, "age": age, "gender": gender, "skin_type": skin_type, "device": pp["quality"]["device"],
            "source": source, "light_uneven": pp["quality"].get("light_uneven", False),
@@ -583,13 +598,9 @@ def save_history(user, data, payload):
     aid = analyses.insert_one({**payload["doc"], "user_id": user["_id"], "image_id": None, "photo_sha": payload["sha"],
                                "analyzed_at": payload["at"], "created_at": datetime.fromisoformat(payload["at"])}).inserted_id
     img = load_image(data)
-    photo = HISTORY_DIR / f"{aid}_photo.jpg"
-    cv2.imwrite(str(photo), img, [cv2.IMWRITE_JPEG_QUALITY, 95])
-    upd = {"photo_path": str(photo)}
+    upd = {"photo_id": storage.put(_jpeg(img, 95), "photo", user["_id"])}     # 存進資料庫 (GridFS)
     try:
-        thumb = HISTORY_DIR / f"{aid}.jpg"
-        cv2.imwrite(str(thumb), preprocess(img)["face"], [cv2.IMWRITE_JPEG_QUALITY, 85])
-        upd["thumb_path"] = str(thumb)
+        upd["thumb_id"] = storage.put(_jpeg(preprocess(img)["face"], 85), "thumb", user["_id"])
     except ValueError:
         pass                                  # 縮圖做不出來 (理論上分析時找得到臉就做得出來) 也不影響紀錄
     analyses.update_one({"_id": aid}, {"$set": upd})
@@ -597,8 +608,9 @@ def save_history(user, data, payload):
 
 
 def delete_analysis(a):
-    """刪除一筆紀錄和它的照片 (原圖、縮圖)。"""
-    for k in ("thumb_path", "photo_path"):
-        if a.get(k):
-            Path(a[k]).unlink(missing_ok=True)
+    """刪除一筆紀錄和它的照片 (原圖、縮圖；資料庫裡的和舊版本機檔案都刪)。a 要帶 PHOTO_FIELDS。"""
+    storage.remove(a, "thumb", "photo")
     analyses.delete_one({"_id": a["_id"]})
+
+
+PHOTO_FIELDS = {"thumb_id": 1, "photo_id": 1, "thumb_path": 1, "photo_path": 1}   # 刪紀錄時要查的欄位

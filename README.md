@@ -36,7 +36,7 @@
 |---|---|
 | 前端 | HTML、CSS、JavaScript (沒有框架、沒有建置步驟，`design/web-prototype/src`，由 Flask 直接提供) |
 | 後端 | Python 3.12、Flask 3 (Blueprint、session 登入) |
-| 資料庫 | MongoDB (pymongo)，本機或 MongoDB Atlas |
+| 資料庫 | MongoDB (pymongo)，本機或 MongoDB Atlas；網站使用者的照片也存在資料庫 (GridFS) |
 | 影像分析 | OpenCV、MediaPipe Face Landmarker (478 點)、scikit-image |
 | 機器學習 | PyTorch U-Net (皺紋分割、痘痘偵測，網站用 ONNX Runtime 在 CPU 推論)、scikit-learn Gradient Boosting (校正模型，目前沒有指標使用) |
 
@@ -54,6 +54,18 @@ Windows、macOS (Apple 晶片，macOS 14 以上)、Linux 都可以在自己的�
 | [MongoDB](https://www.mongodb.com/docs/manual/installation/) (資料庫) | `winget install MongoDB.Server` | `brew tap mongodb/brew`<br>`brew install mongodb-community`<br>`brew services start mongodb-community` | 照[官方說明](https://www.mongodb.com/docs/manual/administration/install-on-linux/)安裝，或用 Docker：<br>`docker run -d -p 27017:27017 mongo` |
 
 裝完重新開一個終端機。不想安裝 MongoDB，可以用免費的 [MongoDB Atlas](https://www.mongodb.com/atlas)，把連線字串填到 `.env` 的 `MONGO_URI`。
+
+資料放在哪裡：
+
+| 資料 | 放在哪裡 | 用 Atlas 時 |
+|---|---|---|
+| 會員、分析紀錄、聯絡訊息、訓練資料的標註與特徵等 (所有集合) | 資料庫 | 在線上 |
+| 網站使用者的照片：會員紀錄的原圖與縮圖、頭像、網站上「同意提供」的訓練照片 | 資料庫的 GridFS (`files.files`、`files.chunks`，`skinlens/storage.py`) | 在線上：換電腦、部署到雲端都看得到 |
+| 匯入的公開資料集訓練照片 (FFHQ-Wrinkle、Kaggle 等，約 1.4 GB) | 本機 `data/uploads`、`data/processed`，資料庫只存路徑 | 留在本機 (放不進 Atlas 免費方案的 512 MB)，只有訓練、評估腳本會用到 |
+
+- Atlas 免費方案 512 MB：目前資料約 5 MB；每筆會員紀錄的原圖約 1~3 MB，大約可以存 200~300 筆
+- 舊版存在本機 `data/history`、`data/avatars` 的照片，執行 `uv run python scripts/migrate_photos_to_db.py` 搬進資料庫 (先加 `--dry-run` 看會搬什麼；本機檔案預設保留當備份，確認網站正常後可以加 `--delete-local` 刪掉)
+- 自動測試一律用本機的 `skinlens_test` 資料庫，不會在 Atlas 建立或清空資料 (`tests/conftest.py`)；要用別的測試資料庫可以設 `TEST_MONGO_URI`
 
 ### 2. 下載專案並啟動
 
@@ -130,6 +142,7 @@ skinlens/
   __init__.py                  create_app()：註冊 Blueprint、錯誤處理
   config.py                    設定 (讀 .env)
   db.py                        MongoDB 連線、集合、索引 (繁體中文排序 zh_Hant)
+  storage.py                   網站使用者的照片存取 (MongoDB GridFS；相容舊版本機檔案)
   auth.py                      註冊 / 登入 / 登出 / 權限檢查
   routes/
     pages.py                   提供前端 (design/web-prototype/src) 的首頁與 css / js / icons
@@ -152,7 +165,7 @@ design/web-prototype/src/       前端 (index.html、css、js/views 各畫面、
     js/views/capture.js        網頁拍照流程 (語音、嗶聲、震動提示、睜眼影格、閉眼連拍、側臉)
 scripts/
   setup.py                     新電腦第一次執行前要跑：建立 .env、下載臉部模型、檢查環境
-  download_models.py           下載 MediaPipe 臉部模型 + 前端拍照引導的網頁版 MediaPipe (setup.py 會執行)
+  download_models.py           下載 MediaPipe 臉部模型、前端拍照引導的網頁版 MediaPipe、皺紋與痘痘 AI 模型 (setup.py 會執行)
   import_ffhq_wrinkle.py       匯入 FFHQ-Wrinkle 人工皺紋標註
   import_kaggle_skin.py        匯入 Kaggle 人工評分 (毛孔、紅色區、斑點、紋理)
   import_folder.py             批次匯入照片 + labels.csv
@@ -162,6 +175,7 @@ scripts/
   fit_color_ref.py             估計校色參考色 (眼白本身略帶黃紅) → models/color_ref.json
   eval_color_norm.py           校色評估 (合成燈光 / 手機色偏後能不能校回同一個顏色)
   reextract_features.py        演算法改動後重新計算全部特徵 (--workers 多程序平行)
+  migrate_photos_to_db.py      把舊版存在本機 data/ 的會員照片、頭像搬進資料庫 (GridFS)
   compare_features.py          新特徵的對照實驗 (重複 10 次分組)
   prepare_wrinkle_seg.py       皺紋分割資料準備 (轉到臉部座標、切分)
   train_wrinkle_seg.py         U-Net 皺紋分割訓練與評分
@@ -181,11 +195,14 @@ docs/                          架構圖 (draw.io) 與產生腳本
 |---|---|---|
 | `contacts` | 聯絡表單訊息 | name、email、topic、message、user_id、created_at、handled |
 | `users` | 會員 | email (唯一)、name、password_hash、role (user/admin)、profile |
-| `analyses` | 每次分析結果 (會員歷史、同齡百分位) | user_id、age、lighting、overall_score、results、report |
-| `images` | 訓練用照片 | sha256 (唯一)、processed_path、features、split、source |
+| `analyses` | 每次分析結果 (會員歷史、同齡百分位) | user_id、age、lighting、overall_score、results、report、photo_id、thumb_id (GridFS) |
+| `images` | 訓練用照片 | sha256 (唯一)、raw_path / processed_path (公開資料集，本機) 或 raw_id / processed_id (網站同意提供，GridFS)、features、split、source |
 | `annotations` | 人工標註 = 訓練答案 | image_id、indicator、annotator、severity (0~4)、score (0~100) |
 | `subjects` | 匿名受測者 | code、age、gender、skin_type |
 | `model_versions` | 訓練紀錄 | name、deployed、metrics、n_samples |
+| `files.files`、`files.chunks` | 網站使用者的照片 (GridFS)，`metadata.kind`：photo、thumb、avatar、raw、processed | metadata.kind、metadata.owner (會員 _id) |
+
+`users` 另有 avatar_id (頭像，GridFS)。
 
 ## 分析流程
 
@@ -517,7 +534,7 @@ uv run pytest -q    # 使用獨立的 skinlens_test 資料庫，跑過所有頁�
 注意：
 - AI 模型檔不進 git：部署時執行 `uv run python scripts/download_models.py` 會從 GitHub Release 下載，否則會退回傳統演算法
 - Render 免費方案只有 512 MB 記憶體、閒置會休眠；影像分析 (MediaPipe + ONNX Runtime + 最大 4096 px 的照片) 可能超過，部署前要先實測，必要時升級方案
-- 頭像、歷史縮圖等存在 `data/` 的檔案，在 Render 重啟或重新部署後會消失
+- 頭像、會員紀錄的照片存在 Atlas (GridFS)，Render 重啟或重新部署後不會消失；只有本機的公開資料集訓練照片不在雲端，網站本身用不到
 
 ## 拍攝規範 (影響準確度最大的因素)
 
