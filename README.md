@@ -54,6 +54,9 @@ Windows、macOS (Apple 晶片，macOS 14 以上)、Linux 都可以在自己的�
 | [MongoDB](https://www.mongodb.com/docs/manual/installation/) (資料庫) | `winget install MongoDB.Server` | `brew tap mongodb/brew`<br>`brew install mongodb-community`<br>`brew services start mongodb-community` | 照[官方說明](https://www.mongodb.com/docs/manual/administration/install-on-linux/)安裝，或用 Docker：<br>`docker run -d -p 27017:27017 mongo` |
 
 裝完重新開一個終端機。不想安裝 MongoDB，可以用免費的 [MongoDB Atlas](https://www.mongodb.com/atlas)，把連線字串填到 `.env` 的 `MONGO_URI`。
+用 Atlas 時要注意：
+- 照片 (會員紀錄的原圖與縮圖、頭像、訓練照片) 不在資料庫裡，存在各自電腦的 `data/`；多台電腦連同一個 Atlas 時，看得到同一批帳號和紀錄，但別台電腦存的照片顯示不出來
+- 自動測試一律用本機的 `skinlens_test` 資料庫，不會在 Atlas 建立或清空資料 (`tests/conftest.py`)；要用別的測試資料庫可以設 `TEST_MONGO_URI`
 
 ### 2. 下載專案並啟動
 

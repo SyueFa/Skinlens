@@ -2,6 +2,9 @@
 (skinlens.config 只在第一次 import 時讀環境變數，之後再改不會生效)。"""
 import os
 
+# 測試一律用本機資料庫，就算 .env 的 MONGO_URI 指到線上 (Atlas) 也不會在線上建立、清空測試資料。
+# 要指定別的測試資料庫可以設 TEST_MONGO_URI
+os.environ["MONGO_URI"] = os.environ.get("TEST_MONGO_URI", "mongodb://localhost:27017")
 os.environ["MONGO_DB"] = "skinlens_test"
 os.environ["ADMIN_EMAIL"] = "admin@test.local"
 os.environ["ADMIN_PASSWORD"] = "admin-pass-123"
