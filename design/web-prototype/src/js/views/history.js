@@ -215,8 +215,102 @@
     ]);
   });
 
+  // 看診摘要僅保留在目前的紀錄頁，換頁、換帳號或關閉時捨棄。
+  var visit = $("visit"), form = $("visitForm"), result = $("visitResult"), notice = $("visitStatus");
+  var generate = form.querySelector("button"), visitRun = 0, printing = null;
+  function endPrint() {
+    document.body.classList.remove("printing-visit");
+    if (printing) printing.remove();
+    printing = null;
+  }
+  addEventListener("afterprint", endPrint);
+  function printVisit(text) {
+    endPrint();
+    printing = ui.mk("pre", { class: "visit-print", text: text });
+    document.body.appendChild(printing);
+    document.body.classList.add("printing-visit");
+    try { window.print(); }
+    catch (err) { endPrint(); notice.textContent = "無法開啟列印，請改用複製。"; }
+  }
+  function copyVisit(text, msg) {
+    function manual() {
+      if (!msg.isConnected) return;
+      var field = ui.mk("textarea", { readonly: true, "aria-label": "摘要全文", rows: 6 });
+      field.value = text;
+      ui.fill(msg, ["請手動複製以下全文。", field]);
+      field.focus(); field.select();
+    }
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.writeText) { manual(); return; }
+      navigator.clipboard.writeText(text).then(function () { msg.textContent = "已複製摘要"; }, manual);
+    } catch (err) { manual(); }
+  }
+  function clearVisit() {
+    visitRun++; endPrint();
+    result.hidden = true; result.replaceChildren(); notice.textContent = "";
+    generate.disabled = false;
+  }
+  function resetVisit() {
+    clearVisit(); form.reset(); visit.open = false;
+  }
+  function validVisit(d) {
+    return typeof d.title === "string" && d.title.trim() && typeof d.text === "string" && d.text.trim() &&
+      Array.isArray(d.sections) && d.sections.length && d.sections.every(function (s) {
+        return s && typeof s.title === "string" && Array.isArray(s.lines) && s.lines.every(function (line) { return typeof line === "string"; });
+      });
+  }
+  function renderVisit(d) {
+    var head = ui.mk("h2", { tabindex: "-1", text: d.title });
+    var copy = ui.mk("button", { type: "button", class: "ag-act", text: "複製" });
+    var print = ui.mk("button", { type: "button", class: "ag-act", text: "列印" });
+    var msg = ui.mk("div", { role: "status", class: "visit-note" });
+    copy.onclick = function () { copyVisit(d.text, msg); };
+    print.onclick = function () { printVisit(d.text); };
+    var sections = d.sections.map(function (s) {
+      return ui.mk("section", null, [
+        ui.mk("h3", { text: s.title }),
+        ui.mk("ul", null, s.lines.map(function (t) { return ui.mk("li", { text: t }); }))
+      ]);
+    });
+    ui.fill(result, [
+      head,
+      typeof d.warning === "string" && d.warning ? ui.mk("p", { class: "ag-warn", role: "alert", text: d.warning }) : null,
+      d.note_tidied === true ? ui.mk("p", { class: "visit-check", text: "AI 整理過，給醫師前請確認" }) : null,
+      ui.mk("div", { class: "ag-acts" }, [copy, print]), msg
+    ].concat(sections, SL.agent.sourceLine(d.sources)));
+    result.hidden = false;
+    if (form.contains(document.activeElement) || document.activeElement === document.body) {
+      head.focus({ preventScroll: true }); head.scrollIntoView({ block: "start" });
+    }
+  }
+  if (!SL.config.apiBase) $("visitHint").textContent = "離線預覽只會列出你填寫的內容。請連上 SkinLens 服務取得完整摘要。";
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (generate.disabled || !visit.open) return;
+    clearVisit();
+    var mine = visitRun, body = {};
+    var note = $("visitNote").value.trim(), ing = $("visitIngredients").value.trim();
+    if (note) body.note = note;
+    if (ing) body.ingredients = ing;
+    generate.disabled = true;
+    notice.textContent = "正在產生摘要…";
+    SL.agent.doctor(body).then(function (r) {
+      if (mine !== visitRun || location.hash !== "#history" || !visit.open) return;
+      generate.disabled = false;
+      if (r.code !== 200 || !validVisit(r.data)) {
+        notice.textContent = typeof r.data.error === "string" && r.data.error || "摘要未完成，請再試一次。";
+        return;
+      }
+      notice.textContent = "";
+      renderVisit(r.data);
+    });
+  });
+  form.addEventListener("input", function () { if (!result.hidden || notice.textContent) clearVisit(); });
+  visit.addEventListener("toggle", function () { if (!visit.open) resetVisit(); });
+  addEventListener("hashchange", function () { if (location.hash !== "#history" && visit.open) resetVisit(); });
+
   SL.views.history = {
     enter: enter,
-    invalidate: function () { S.records = null; loading = null; gen++; if ($("v-history").classList.contains("active")) enter(); }
+    invalidate: function () { resetVisit(); S.records = null; loading = null; gen++; if ($("v-history").classList.contains("active")) enter(); }
   };
 })();

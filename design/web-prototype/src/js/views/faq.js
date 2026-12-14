@@ -1,5 +1,5 @@
 (function () {
-  var ui = SL.ui, $ = ui.$, sending = false;
+  var ui = SL.ui, $ = ui.$, sending = false, topicEdited = false;
 
   ui.fill($("qa"), SL.content.faq.map(function (q, i) {
     return ui.mk("div", { class: "qa-i" }, [
@@ -31,5 +31,35 @@
     $("contactLead").textContent = "目前請直接寫信給我們：";
   }
 
-  SL.views.faq = {};
+  $("fTopic").addEventListener("change", function () { topicEdited = true; });
+  $("form").addEventListener("reset", function () { topicEdited = false; });
+
+  function fill(topic, message) {
+    function apply() {
+      if (location.hash !== "#contact" || SL.api.capabilities.contact === false || sending) return;
+      var field = $("fTopic"), msg = $("fMsg");
+      var next = Array.from(field.options).some(function (option) { return option.value === topic; }) ? topic : "其他";
+      function setDraft() {
+        if (location.hash !== "#contact" || SL.api.capabilities.contact === false || sending) return;
+        field.value = next;
+        topicEdited = true;
+        msg.value = message;
+        $("eMsg").hidden = true;
+        msg.removeAttribute("aria-invalid");
+        $("fMail").focus();
+      }
+      if ((msg.value && msg.value !== message) || ((topicEdited || field.selectedIndex > 0) && field.value !== next)) {
+        msg.focus({ preventScroll: true });
+        SL.dialogs.ask("取代聯絡表單內容？", "要用小幫手的草稿取代目前的主題和內容嗎？", "取代", setDraft);
+      } else setDraft();
+    }
+    if (location.hash === "#contact") apply();
+    else {
+      // 等 app.js 切到聯絡頁，避免換頁時關掉確認視窗或移走焦點。
+      addEventListener("hashchange", apply, { once: true });
+      location.hash = "#contact";
+    }
+  }
+
+  SL.views.faq = { fill: fill };
 })();

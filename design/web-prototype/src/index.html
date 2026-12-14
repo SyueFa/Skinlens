@@ -152,6 +152,27 @@
       <div class="ph"><span class="eye">追蹤變化</span><h1 class="ttl">我的紀錄</h1></div>
       <div class="grid2">
         <div class="stack stagger">
+          <details class="box visit" id="visit">
+            <summary>
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="4"/><path d="M9 9h6m-3-3v6m-4 4h8"/></svg>
+              產生看診摘要<span class="chev" aria-hidden="true">›</span>
+            </summary>
+            <p class="visit-note" id="visitHint">使用這次分析，若沒有則用會員最近的紀錄。摘要不含照片，也不會儲存。</p>
+            <form class="form" id="visitForm" autocomplete="off">
+              <div class="fld">
+                <label for="visitNote">自己的狀況（選填，最多 500 字）</label>
+                <textarea id="visitNote" rows="3" maxlength="500" spellcheck="false" placeholder="想告訴醫師的事，例如部位和出現時間"></textarea>
+              </div>
+              <div class="fld">
+                <label for="visitIngredients">正在用的成分表（選填，最多 3000 字）</label>
+                <textarea id="visitIngredients" rows="3" maxlength="3000" placeholder="貼上保養品成分表" spellcheck="false"></textarea>
+              </div>
+              <button class="ag-act go" type="submit">產生摘要</button>
+            </form>
+            <p class="visit-note">僅供參考，不是醫療診斷</p>
+            <p id="visitStatus" role="status"></p>
+            <div id="visitResult" hidden></div>
+          </details>
           <div class="box">
             <h2 style="font-size: 1rem;line-height: 1.2941rem">整體分數趨勢</h2>
             <p class="sub" id="chartSum" style="margin-bottom:8px"></p>
@@ -309,9 +330,22 @@
       <button class="x press" id="agClose" type="button" aria-label="關閉小幫手"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="ag-log" id="agLog" role="log" aria-live="polite" tabindex="0" aria-label="對話"></div>
+    <button type="button" class="ag-tool" id="agCheck" aria-controls="agIngredients" aria-expanded="false">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8m-6 0v6L4 18a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-6-9V3M8 14h8"/></svg>
+      檢查保養品成分
+    </button>
     <form class="ag-form" id="agForm">
       <input id="agInput" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="輸入你的問題" aria-label="輸入你的問題">
       <button class="ag-send press" id="agSend" type="submit" aria-label="送出" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+    </form>
+    <form class="ag-ingredients" id="agIngredients" autocomplete="off" hidden>
+      <label for="agList">檢查保養品成分</label>
+      <p id="agListHint">貼上成分表，用逗號、頓號或換行分開。最多 3000 字。</p>
+      <textarea id="agList" rows="5" maxlength="3000" required spellcheck="false" aria-describedby="agListHint" placeholder="例如 Water, Glycerin"></textarea>
+      <div class="ag-acts">
+        <button type="button" class="ag-act" id="agBack">返回對話</button>
+        <button type="submit" class="ag-act go" disabled>開始檢查</button>
+      </div>
     </form>
     <p class="ag-foot">僅供參考，不是醫療診斷</p>
   </section>
