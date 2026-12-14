@@ -287,8 +287,8 @@
         cnt.textContent = "✓"; $("capTitle").textContent = "拍攝完成"; $("capSub").textContent = "正在上傳照片";
         live.textContent = "拍攝完成，正在上傳照片";
         beep(1320, 400); buzz(200);
-        stop();               // stop() 會切掉正在講的語音，所以「拍攝完成」要在它之後講
-        say("拍攝完成");
+        stop();               // stop() 會切掉正在講的語音，所以「拍攝結束」要在它之後講
+        say("拍攝結束");
         ui.later(function () { location.hash = "#analyzing"; }, 1200);
         return;
       }
@@ -308,7 +308,7 @@
         waitPose(st, id).then(function (how) {
           if (id !== seq) return;
           if (how === "ok" && st.key === "eyesClosed") say("好，保持閉眼");
-          else if (how === "timeout" && !waited) say("先照時間拍");
+          else if (how === "timeout" && !waited) say("先照步驟拍");
           if (how === "timeout") waited = true;     // 等太久就照時間拍完這一步，不再檢查姿勢
           countdown();
         });
