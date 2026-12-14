@@ -13,9 +13,36 @@
       o.start(); o.stop(audio.currentTime + ms / 1000);
     } catch (e) {}
   }
+  // 真人錄音 (audio/*.mp3)：句子 → 檔名。有錄音就播錄音，沒有或載入失敗就用手機的文字轉語音
+  // 用 Web Audio 播 (和嗶聲同一個 AudioContext)：按「開始」時已經解鎖，iPhone 之後播放也不會被擋
+  var CLIPS = {
+    "看著鏡頭。把臉放進圓框，手機和眼睛同高": "step-front",
+    "請閉上眼睛。保持不動，聽到「嗶」兩聲就可以睜眼": "step-closed",
+    "慢慢把頭轉向左邊。停在圓框左側，等倒數結束": "step-left",
+    "慢慢把頭轉向右邊。停在圓框右側，等倒數結束": "step-right",
+    "把臉放進圓框裡": "hint-face-in", "臉往左轉一點": "hint-face-left", "臉往右轉一點": "hint-face-right",
+    "手機舉高到眼睛的高度": "hint-phone-up", "手機放低到眼睛的高度": "hint-phone-down", "張開眼睛看鏡頭": "hint-open-eyes",
+    "臉轉回正面": "hint-face-front", "請閉上眼睛": "hint-close-eyes", "轉回來一點，鏡頭看不到臉": "hint-too-far",
+    "再往左轉一點": "hint-more-left", "再往右轉一點": "hint-more-right",
+    "好，保持閉眼": "ok-closed", "先照步驟拍": "fallback-timer", "拍攝結束": "done"
+  };
+  var clipBuf = {}, clipLoad = null, CLIP_WAIT_MS = 3000;
+  function loadClips() {                     // 按「開始」時就下載 (共約 0.4 MB)，第一句通常趕得上
+    if (clipLoad || !audio || !window.fetch) return clipLoad || Promise.resolve();
+    clipLoad = Promise.all(Object.keys(CLIPS).map(function (text) {
+      return fetch("audio/" + CLIPS[text] + ".mp3").then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        return r.arrayBuffer();
+      }).then(function (b) {
+        return new Promise(function (ok, bad) { audio.decodeAudioData(b, ok, bad); });   // 舊版 Safari 只支援 callback 寫法
+      }).then(function (buf) { clipBuf[text] = buf; }, function () {});
+    }));
+    return clipLoad;
+  }
   // 手機瀏覽器 (尤其 iPhone) 規定第一次發出語音要在使用者點擊的當下，否則整段語音都會被擋：
   // 按「開始」時先講一句聽不到的話解鎖，之後等相機權限再講的提示才會出聲
   function voice() {
+    if (!window.speechSynthesis) return null;
     var vs = speechSynthesis.getVoices() || [], tw = null, zh = null;
     vs.forEach(function (v) {
       var l = (v.lang || "").replace("_", "-").toLowerCase();
@@ -35,14 +62,32 @@
   // 語音排隊：一句唸完才唸下一句，不會把前一句切掉。
   // kind = "hint" 是姿勢提醒 (每 3.5 秒會再提醒一次)：正在唸別句時就跳過，免得使用者早就做對了還在唸舊的提醒；
   // 其他 (步驟說明、狀態) 一定排隊唸完，而且新的一句進來時清掉還沒唸的舊提醒
-  var talk = { q: [], busy: false, timer: 0 };
+  var talk = { q: [], busy: false, timer: 0, src: null, waiting: false };
   function speakNext() {
-    if (talk.busy || !talk.q.length) return;
-    var item = talk.q.shift(), u, v = voice(), finished = false;
+    if (talk.busy || talk.waiting || !talk.q.length) return;
+    if (clipLoad && !talk.loaded) {          // 錄音還在下載：等它 (最多 3 秒)，免得前幾句是手機語音、後面才是錄音
+      talk.waiting = true;
+      Promise.race([clipLoad, new Promise(function (r) { setTimeout(r, CLIP_WAIT_MS); })]).then(function () {
+        talk.loaded = true; talk.waiting = false; speakNext();
+      });
+      return;
+    }
+    var item = talk.q.shift(), u, v = voice(), finished = false, buf = clipBuf[item.text];
     talk.busy = true;
     function done() {
       if (finished) return;
-      finished = true; clearTimeout(talk.timer); talk.busy = false; speakNext();
+      finished = true; clearTimeout(talk.timer); talk.busy = false; talk.src = null; speakNext();
+    }
+    if (buf && audio) {
+      try {
+        if (audio.state === "suspended") audio.resume();
+        var src = audio.createBufferSource();
+        src.buffer = buf; src.connect(audio.destination); src.onended = done;
+        talk.src = src;
+        talk.timer = setTimeout(done, buf.duration * 1000 + 1500);   // 保險：onended 沒觸發也會接下一句
+        src.start();
+        return;
+      } catch (e) { talk.src = null; }       // 播不了就改用手機語音
     }
     try {
       u = new SpeechSynthesisUtterance(item.text);
@@ -55,7 +100,7 @@
     } catch (e) { done(); }
   }
   function say(text, kind) {
-    if (!window.speechSynthesis || !text) return;
+    if (!text || (!window.speechSynthesis && !(audio && CLIPS[text]))) return;
     if (kind === "hint" && (talk.busy || talk.q.length)) return;
     if (kind !== "hint") talk.q = talk.q.filter(function (i) { return i.kind !== "hint"; });
     if (talk.q.some(function (i) { return i.text === text; })) return;
@@ -64,6 +109,7 @@
   }
   function hush() {                          // 停止拍照：清空排隊、切掉正在唸的
     talk.q = []; clearTimeout(talk.timer); talk.busy = false;
+    if (talk.src) { try { talk.src.onended = null; talk.src.stop(); } catch (e) {} talk.src = null; }
     try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
   }
   function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
@@ -269,6 +315,7 @@
     if (busy) return;
     beep(660, 1);   // 在按鈕事件當下啟動音效 (瀏覽器規定要有使用者操作，等相機權限之後再啟動 Safari 會擋)
     unlockVoice();  // 語音也一樣要在按鈕事件當下解鎖
+    loadClips();    // 下載真人錄音 (beep 已經建立 AudioContext)
     busy = true; $("capStart").setAttribute("aria-disabled", "true");
     var id = ++seq;
     open(id).then(function () { if (id === seq) run(true, id); }, function () {

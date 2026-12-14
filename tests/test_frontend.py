@@ -82,6 +82,20 @@ def test_mediapipe_served():
         r.close()
 
 
+def test_voice_clips_served():
+    """拍照引導的真人錄音：capture.js 的 CLIPS 列的每個檔都在 audio/ 裡、拿得到、類型是 audio/mpeg。"""
+    js = (FRONTEND / "js" / "views" / "capture.js").read_text(encoding="utf-8")
+    block = js[js.index("var CLIPS = {"):js.index("};", js.index("var CLIPS = {"))]
+    names = re.findall(r'": "([a-z-]+)"', block)
+    assert len(names) == 18 and len(set(names)) == 18          # 18 句，檔名不重複
+    c = app.test_client()
+    for n in names:
+        r = c.get(f"/audio/{n}.mp3")
+        assert r.status_code == 200 and r.content_type == "audio/mpeg" and len(r.data) > 1000, n
+        r.close()
+    assert c.get("/audio/../../README.md").status_code == 404
+
+
 def test_auth_flow():
     c = app.test_client()
     assert c.get("/api/auth/me").get_json().get("user") is None            # 沒登入：user 是 null (不是 401)
