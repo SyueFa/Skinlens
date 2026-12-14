@@ -32,24 +32,46 @@
       speechSynthesis.speak(u);
     } catch (e) {}
   }
-  function say(text) {
+  // 語音排隊：一句唸完才唸下一句，不會把前一句切掉。
+  // kind = "hint" 是姿勢提醒 (每 3.5 秒會再提醒一次)：正在唸別句時就跳過，免得使用者早就做對了還在唸舊的提醒；
+  // 其他 (步驟說明、狀態) 一定排隊唸完，而且新的一句進來時清掉還沒唸的舊提醒
+  var talk = { q: [], busy: false, timer: 0 };
+  function speakNext() {
+    if (talk.busy || !talk.q.length) return;
+    var item = talk.q.shift(), u, v = voice(), finished = false;
+    talk.busy = true;
+    function done() {
+      if (finished) return;
+      finished = true; clearTimeout(talk.timer); talk.busy = false; speakNext();
+    }
     try {
-      if (!window.speechSynthesis) return;
-      var busy = speechSynthesis.speaking || speechSynthesis.pending;
-      if (busy) speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(text), v = voice();
+      u = new SpeechSynthesisUtterance(item.text);
       u.lang = v ? v.lang : "zh-TW"; u.rate = 1.05;
       if (v) u.voice = v;
-      // Android Chrome 在 cancel() 之後馬上 speak() 有時會沒聲音，隔一下再講
-      if (busy) setTimeout(function () { speechSynthesis.speak(u); }, 80); else speechSynthesis.speak(u);
-    } catch (e) {}
+      u.onend = u.onerror = done;
+      // 有些瀏覽器偶爾不會通知唸完：依句子長度給保險時間，時間到就接著唸下一句
+      talk.timer = setTimeout(done, 2000 + item.text.length * 400);
+      speechSynthesis.speak(u);
+    } catch (e) { done(); }
+  }
+  function say(text, kind) {
+    if (!window.speechSynthesis || !text) return;
+    if (kind === "hint" && (talk.busy || talk.q.length)) return;
+    if (kind !== "hint") talk.q = talk.q.filter(function (i) { return i.kind !== "hint"; });
+    if (talk.q.some(function (i) { return i.text === text; })) return;
+    talk.q.push({ text: text, kind: kind || "" });
+    speakNext();
+  }
+  function hush() {                          // 停止拍照：清空排隊、切掉正在唸的
+    talk.q = []; clearTimeout(talk.timer); talk.busy = false;
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
   }
   function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
 
   function stop() {
     seq++;
     stopFrames();
-    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+    hush();
     busy = false; $("capStart").removeAttribute("aria-disabled");
     if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
     var v = $("capVideo"); v.srcObject = null; v.hidden = true;
@@ -131,7 +153,7 @@
         } else {
           okSince = 0;
           if (now - t0 > WAIT_MAX_MS) { done("timeout"); return; }
-          if (r && now >= nagAt) { say(r.hint.replace(/^✓\s*/, "")); nagAt = now + NAG_MS; }
+          if (r && now >= nagAt) { say(r.hint.replace(/^✓\s*/, ""), "hint"); nagAt = now + NAG_MS; }
         }
         ui.later(poll, 66);
       })();
@@ -316,12 +338,12 @@
       function countdown() {
         var n = 3;
         (function count() {
-          if (!waited && poseLost(st)) { say(pose.last.hint.replace(/^✓\s*/, "")); ready(); return; }
+          if (!waited && poseLost(st)) { say(pose.last.hint.replace(/^✓\s*/, ""), "hint"); ready(); return; }
           cnt.textContent = n; cnt.classList.remove("pop"); void cnt.offsetWidth; cnt.classList.add("pop");
           beep(880, 120);
           ui.later(function () {
             if (id !== seq) return;
-            if (!waited && poseLost(st)) { say(pose.last.hint.replace(/^✓\s*/, "")); ready(); return; }
+            if (!waited && poseLost(st)) { say(pose.last.hint.replace(/^✓\s*/, ""), "hint"); ready(); return; }
             n--;
             if (n > 0) count();
             else {
