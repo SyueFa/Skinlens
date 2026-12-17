@@ -46,7 +46,26 @@
 | 影像分析 | OpenCV、MediaPipe Face Landmarker (478 點)、scikit-image |
 | 機器學習 | PyTorch U-Net (皺紋分割、痘痘偵測，網站用 ONNX Runtime 在 CPU 推論)、scikit-learn Gradient Boosting (校正模型，目前沒有指標使用) |
 
-系統架構圖與流程圖：[docs/architecture.drawio](docs/architecture.drawio) (用 draw.io 打開)。
+### 系統架構
+
+![系統架構圖：使用者端、Flask 後端、影像分析引擎、AI 小幫手、資料層，以及外部的資料集、腳本、GitHub Release 與 Ollama](docs/images/architecture-arch.svg)
+
+<details>
+<summary><b>拍照分析流程</b> (從拍照或上傳到存進我的紀錄)</summary>
+
+![拍照分析流程](docs/images/architecture-flow.svg)
+
+</details>
+
+<details>
+<summary><b>AI 小幫手流程</b> (急症檢查、整理資料、呼叫模型、回答檢查)</summary>
+
+![AI 小幫手流程](docs/images/architecture-agent.svg)
+
+</details>
+
+三張圖都由 [docs/gen_diagrams.py](docs/gen_diagrams.py) 從同一份定義產生：[docs/architecture.drawio](docs/architecture.drawio) (三頁，用 [draw.io](https://app.diagrams.net) 打開) 和上面的 SVG。
+要改圖時改這支程式，再執行 `uv run python docs/gen_diagrams.py docs/architecture.drawio docs/images`；不要只改 `.drawio`，下次產生會被蓋掉。
 
 ## 快速開始
 
@@ -194,7 +213,7 @@ scripts/
   export_acne_onnx.py          痘痘 U-Net 轉 ONNX → models/acne_seg.onnx / .json
   build_norms.py               族群常模：FFHQ + FFHQ-Aging 年齡 / 性別標籤 → models/norms.json
 tests/                         端對端測試 (uv run pytest)：test_app 後端、test_frontend 前端用到的每支 API
-docs/                          架構圖 (draw.io) 與產生腳本
+docs/                          規則.md (前後端規則)、架構圖 architecture.drawio、README 用的 SVG (images/)、產生腳本 gen_diagrams.py
 ```
 
 ## MongoDB 集合
