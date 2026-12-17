@@ -46,26 +46,24 @@
 | 影像分析 | OpenCV、MediaPipe Face Landmarker (478 點)、scikit-image |
 | 機器學習 | PyTorch U-Net (皺紋分割、痘痘偵測，網站用 ONNX Runtime 在 CPU 推論)、scikit-learn Gradient Boosting (校正模型，目前沒有指標使用) |
 
-### 系統架構
+系統架構圖與流程圖：[docs/architecture.drawio](docs/architecture.drawio) (用 draw.io 打開，共三頁)。
+圖由 `docs/gen_diagrams.py` 產生，要改圖請改這支程式再執行 `uv run python docs/gen_diagrams.py docs/architecture.drawio docs/images`。
 
-![系統架構圖：使用者端、Flask 後端、影像分析引擎、AI 小幫手、資料層，以及外部的資料集、腳本、GitHub Release 與 Ollama](docs/images/architecture-arch.svg)
+![系統架構圖](docs/images/architecture-arch.svg)
 
 <details>
-<summary><b>拍照分析流程</b> (從拍照或上傳到存進我的紀錄)</summary>
+<summary>拍照分析流程</summary>
 
 ![拍照分析流程](docs/images/architecture-flow.svg)
 
 </details>
 
 <details>
-<summary><b>AI 小幫手流程</b> (急症檢查、整理資料、呼叫模型、回答檢查)</summary>
+<summary>AI 小幫手流程</summary>
 
 ![AI 小幫手流程](docs/images/architecture-agent.svg)
 
 </details>
-
-三張圖都由 [docs/gen_diagrams.py](docs/gen_diagrams.py) 從同一份定義產生：[docs/architecture.drawio](docs/architecture.drawio) (三頁，用 [draw.io](https://app.diagrams.net) 打開) 和上面的 SVG。
-要改圖時改這支程式，再執行 `uv run python docs/gen_diagrams.py docs/architecture.drawio docs/images`；不要只改 `.drawio`，下次產生會被蓋掉。
 
 ## 快速開始
 
@@ -88,7 +86,7 @@ Windows、macOS (Apple 晶片，macOS 14 以上)、Linux 都可以在自己的�
 | 網站使用者的照片：會員紀錄的原圖與縮圖、頭像、網站上「同意提供」的訓練照片 | 資料庫的 GridFS (`files.files`、`files.chunks`，`skinlens/storage.py`) | 在線上：換電腦、部署到雲端都看得到 |
 | 匯入的公開資料集訓練照片 (FFHQ-Wrinkle、Kaggle 等，約 1.4 GB) | 本機 `data/uploads`、`data/processed`，資料庫只存路徑 | 留在本機 (放不進 Atlas 免費方案的 512 MB)，只有訓練、評估腳本會用到 |
 
-- Atlas 免費方案 512 MB：目前資料約 5 MB；每筆會員紀錄的原圖約 1~3 MB，大約可以存 200~300 筆
+- Atlas 免費方案 512 MB：目前資料約 5 MB；每筆會員紀錄的原圖約 1–3 MB，大約可以存 200–300 筆
 - 本機的資料庫要搬到 Atlas：`.env` 改好 `MONGO_URI` 後執行 `uv run python scripts/migrate_to_atlas.py` (只列出兩邊的資料)，確認後加 `--copy` 複製 (線上同名資料庫要是空的)
 - 舊版存在本機 `data/history`、`data/avatars` 的照片，執行 `uv run python scripts/migrate_photos_to_db.py` 搬進資料庫 (先加 `--dry-run` 看會搬什麼；本機檔案預設保留當備份，確認網站正常後可以加 `--delete-local` 刪掉)
 - 自動測試一律用本機的 `skinlens_test` 資料庫，不會在 Atlas 建立或清空資料 (`tests/conftest.py`)；要用別的測試資料庫可以設 `TEST_MONGO_URI`
@@ -224,7 +222,7 @@ docs/                          規則.md (前後端規則)、架構圖 architect
 | `users` | 會員 | email (唯一)、name、password_hash、role (user/admin)、profile |
 | `analyses` | 每次分析結果 (會員歷史、同齡百分位) | user_id、age、lighting、overall_score、results、report、photo_id、thumb_id (GridFS) |
 | `images` | 訓練用照片 | sha256 (唯一)、raw_path / processed_path (公開資料集，本機) 或 raw_id / processed_id (網站同意提供，GridFS)、features、split、source |
-| `annotations` | 人工標註 = 訓練答案 | image_id、indicator、annotator、severity (0~4)、score (0~100) |
+| `annotations` | 人工標註 = 訓練答案 | image_id、indicator、annotator、severity (0–4)、score (0–100) |
 | `subjects` | 匿名受測者 | code、age、gender、skin_type |
 | `model_versions` | 訓練紀錄 | name、deployed、metrics、n_samples |
 | `files.files`、`files.chunks` | 網站使用者的照片 (GridFS)，`metadata.kind`：photo、thumb、avatar、raw、processed | metadata.kind、metadata.owner (會員 _id) |
