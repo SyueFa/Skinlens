@@ -1,0 +1,202 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 0 1550 920" width="1550" height="920" role="img" aria-label="系統架構圖" font-family="'Noto Sans TC','PingFang TC','Microsoft JhengHei','Noto Sans CJK TC','WenQuanYi Zen Hei',sans-serif">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b6770"/></marker></defs>
+<rect x="-50" width="1550" height="920" fill="#ffffff"/>
+<rect x="20" y="20" width="1160" height="190" rx="8" fill="#e8f0fb" stroke="#3b6fb6"/>
+<text x="34" y="45" font-size="15" font-weight="700" fill="#3b6fb6">使用者端（瀏覽器）</text>
+<text x="34" y="63" font-size="11" fill="#5b6770">HTML · CSS · JavaScript，沒有框架、沒有建置步驟（design/web-prototype/src，由 Flask 直接提供）</text>
+<rect x="40" y="72" width="175" height="66" rx="8" fill="#ffffff" stroke="#3b6fb6" stroke-width="1.3"/>
+<text x="127.5" y="95.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">拍照引導</text>
+<text x="127.5" y="110.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">瀏覽器內 MediaPipe</text>
+<text x="127.5" y="125.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">語音 · 嗶聲 · 震動</text>
+<rect x="229" y="72" width="175" height="66" rx="8" fill="#ffffff" stroke="#3b6fb6" stroke-width="1.3"/>
+<text x="316.5" y="95.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">分析報告</text>
+<text x="316.5" y="110.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">6 項指標 · 問題位置</text>
+<text x="316.5" y="125.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">保養建議 · 拍攝提醒</text>
+<rect x="418" y="72" width="175" height="66" rx="8" fill="#ffffff" stroke="#3b6fb6" stroke-width="1.3"/>
+<text x="505.5" y="95.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">我的紀錄</text>
+<text x="505.5" y="110.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">分數趨勢 · 兩次比較</text>
+<text x="505.5" y="125.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">刪除</text>
+<rect x="607" y="72" width="175" height="66" rx="8" fill="#ffffff" stroke="#3b6fb6" stroke-width="1.3"/>
+<text x="694.5" y="95.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">指標百科 / 問題與聯絡</text>
+<text x="694.5" y="110.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">指標說明 · 常見問題</text>
+<text x="694.5" y="125.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">聯絡表單</text>
+<rect x="796" y="72" width="175" height="66" rx="8" fill="#ffffff" stroke="#3b6fb6" stroke-width="1.3"/>
+<text x="883.5" y="95.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">帳號</text>
+<text x="883.5" y="110.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">登入註冊 · 頭像</text>
+<text x="883.5" y="125.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">修改密碼 · 刪除資料</text>
+<rect x="985" y="72" width="175" height="66" rx="8" fill="#ffffff" stroke="#3b6fb6" stroke-width="1.3"/>
+<text x="1072.5" y="95.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">AI 小幫手</text>
+<text x="1072.5" y="110.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">右下角玻璃球</text>
+<text x="1072.5" y="125.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">聊天視窗</text>
+<rect x="40" y="150" width="1120" height="40" rx="8" fill="#ffffff" stroke="#3b6fb6" stroke-width="1.3"/>
+<text x="600.0" y="168.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">js/api/flask.js：呼叫後端 API</text>
+<text x="600.0" y="183.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">fetch · JSON；照片用 multipart 上傳</text>
+<rect x="20" y="260" width="1160" height="140" rx="8" fill="#e6f4ec" stroke="#2f8a57"/>
+<text x="34" y="285" font-size="15" font-weight="700" fill="#2f8a57">Flask 後端（Python 3.12 · Flask 3）</text>
+<text x="34" y="303" font-size="11" fill="#5b6770">Blueprint 路由 · session 登入 · 同一 IP 次數限制 · 安全標頭（CSP）</text>
+<rect x="40" y="316" width="148" height="64" rx="8" fill="#ffffff" stroke="#2f8a57" stroke-width="1.3"/>
+<text x="114.0" y="346.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">前端檔案</text>
+<text x="114.0" y="361.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">GET / · css · js</text>
+<rect x="202" y="316" width="148" height="64" rx="8" fill="#ffffff" stroke="#2f8a57" stroke-width="1.3"/>
+<text x="276.0" y="346.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">分析 API</text>
+<text x="276.0" y="361.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">POST /api/analyze</text>
+<rect x="364" y="316" width="148" height="64" rx="8" fill="#ffffff" stroke="#2f8a57" stroke-width="1.3"/>
+<text x="438.0" y="346.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">紀錄 API</text>
+<text x="438.0" y="361.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">/api/history</text>
+<rect x="526" y="316" width="148" height="64" rx="8" fill="#ffffff" stroke="#2f8a57" stroke-width="1.3"/>
+<text x="600.0" y="346.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">帳號 API</text>
+<text x="600.0" y="361.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">/api/auth/*</text>
+<rect x="688" y="316" width="148" height="64" rx="8" fill="#ffffff" stroke="#2f8a57" stroke-width="1.3"/>
+<text x="762.0" y="338.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">聯絡 / 百科 API</text>
+<text x="762.0" y="353.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">/api/contact</text>
+<text x="762.0" y="368.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">/api/knowledge</text>
+<rect x="850" y="316" width="148" height="64" rx="8" fill="#ffffff" stroke="#2f8a57" stroke-width="1.3"/>
+<text x="924.0" y="346.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">AI 小幫手 API</text>
+<text x="924.0" y="361.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">/api/agent/*</text>
+<rect x="1012" y="316" width="148" height="64" rx="8" fill="#ffffff" stroke="#2f8a57" stroke-width="1.3"/>
+<text x="1086.0" y="338.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">後台 API</text>
+<text x="1086.0" y="353.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">/api/admin/*</text>
+<text x="1086.0" y="368.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">（管理員）</text>
+<rect x="20" y="450" width="620" height="240" rx="8" fill="#fdf1e3" stroke="#c07a1e"/>
+<text x="34" y="475" font-size="15" font-weight="700" fill="#c07a1e">影像分析引擎（services/analyzer.py · analysis/）</text>
+<text x="34" y="493" font-size="11" fill="#5b6770">OpenCV · MediaPipe · scikit-image · ONNX Runtime（CPU）</text>
+<rect x="40" y="506" width="180" height="64" rx="8" fill="#ffffff" stroke="#c07a1e" stroke-width="1.3"/>
+<text x="130.0" y="528.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">前處理</text>
+<text x="130.0" y="543.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">MediaPipe 478 點</text>
+<text x="130.0" y="558.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">對齊 600px · 10 分區</text>
+<rect x="240" y="506" width="180" height="64" rx="8" fill="#ffffff" stroke="#c07a1e" stroke-width="1.3"/>
+<text x="330.0" y="528.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">校色 + 光照平整</text>
+<text x="330.0" y="543.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">眼白估光源</text>
+<text x="330.0" y="558.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">品質檢查</text>
+<rect x="440" y="506" width="180" height="64" rx="8" fill="#ffffff" stroke="#c07a1e" stroke-width="1.3"/>
+<text x="530.0" y="528.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">6 項指標計算</text>
+<text x="530.0" y="543.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">色素分離 · 皺紋、痘痘用 ONNX</text>
+<text x="530.0" y="558.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">缺模型則用傳統演算法</text>
+<rect x="440" y="606" width="180" height="64" rx="8" fill="#ffffff" stroke="#c07a1e" stroke-width="1.3"/>
+<text x="530.0" y="628.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">連拍合併 + 側臉</text>
+<text x="530.0" y="643.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">每張各算、取中位數</text>
+<text x="530.0" y="658.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">魚尾紋 · 外側臉頰</text>
+<rect x="240" y="606" width="180" height="64" rx="8" fill="#ffffff" stroke="#c07a1e" stroke-width="1.3"/>
+<text x="330.0" y="636.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">族群常模</text>
+<text x="330.0" y="651.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">和同年齡、同性別比</text>
+<rect x="40" y="606" width="180" height="64" rx="8" fill="#ffffff" stroke="#c07a1e" stroke-width="1.3"/>
+<text x="130.0" y="628.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">報告 + 建議</text>
+<text x="130.0" y="643.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">優先改善 · 保養建議</text>
+<text x="130.0" y="658.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">可信度標示</text>
+<rect x="660" y="450" width="520" height="240" rx="8" fill="#f1ebfa" stroke="#7a4fb5"/>
+<text x="674" y="475" font-size="15" font-weight="700" fill="#7a4fb5">AI 小幫手（skinlens/agent/）</text>
+<text x="674" y="493" font-size="11" fill="#5b6770">聊天 · 自動總結 · 成分檢查 · 看診摘要；對話不存</text>
+<rect x="680" y="506" width="146" height="64" rx="8" fill="#ffffff" stroke="#7a4fb5" stroke-width="1.3"/>
+<text x="753.0" y="528.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">急症檢查</text>
+<text x="753.0" y="543.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">提到急症就直接</text>
+<text x="753.0" y="558.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">提醒就醫</text>
+<rect x="847" y="506" width="146" height="64" rx="8" fill="#ffffff" stroke="#7a4fb5" stroke-width="1.3"/>
+<text x="920.0" y="528.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">整理資料</text>
+<text x="920.0" y="543.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">分數、變化、建議</text>
+<text x="920.0" y="558.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">由程式先算好</text>
+<rect x="1014" y="506" width="146" height="64" rx="8" fill="#ffffff" stroke="#7a4fb5" stroke-width="1.3"/>
+<text x="1087.0" y="528.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">呼叫本機模型</text>
+<text x="1087.0" y="543.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">Ollama /api/chat</text>
+<text x="1087.0" y="558.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">只送文字</text>
+<rect x="1014" y="606" width="146" height="64" rx="8" fill="#ffffff" stroke="#7a4fb5" stroke-width="1.3"/>
+<text x="1087.0" y="628.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">回答檢查</text>
+<text x="1087.0" y="643.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">講反或編數字</text>
+<text x="1087.0" y="658.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">就重問一次</text>
+<rect x="847" y="606" width="146" height="64" rx="8" fill="#ffffff" stroke="#7a4fb5" stroke-width="1.3"/>
+<text x="920.0" y="628.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">回答 + 根據</text>
+<text x="920.0" y="643.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">附上資料出處</text>
+<text x="920.0" y="658.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">相關連結</text>
+<rect x="20" y="740" width="1160" height="150" rx="8" fill="#e3f3f3" stroke="#1f8a8a"/>
+<text x="34" y="765" font-size="15" font-weight="700" fill="#1f8a8a">資料層</text>
+<text x="34" y="783" font-size="11" fill="#5b6770">MongoDB（pymongo）· 本機或 MongoDB Atlas；會員與網站自願提供的照片存於 GridFS</text>
+<path d="M40,803 a59.0,7 0 0 0 118,0 v58 a59.0,7 0 0 1 -118,0 z" fill="#ffffff" stroke="#1f8a8a" stroke-width="1.3"/>
+<ellipse cx="99.0" cy="803" rx="59.0" ry="7" fill="#ffffff" stroke="#1f8a8a" stroke-width="1.3"/>
+<text x="99.0" y="835.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">users</text>
+<text x="99.0" y="850.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">會員</text>
+<path d="M162,803 a59.0,7 0 0 0 118,0 v58 a59.0,7 0 0 1 -118,0 z" fill="#ffffff" stroke="#1f8a8a" stroke-width="1.3"/>
+<ellipse cx="221.0" cy="803" rx="59.0" ry="7" fill="#ffffff" stroke="#1f8a8a" stroke-width="1.3"/>
+<text x="221.0" y="835.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">analyses</text>
+<text x="221.0" y="850.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">分析紀錄</text>
+<path d="M284,803 a59.0,7 0 0 0 118,0 v58 a59.0,7 0 0 1 -118,0 z" fill="#ffffff" stroke="#1f8a8a" stroke-width="1.3"/>
+<ellipse cx="343.0" cy="803" rx="59.0" ry="7" fill="#ffffff" stroke="#1f8a8a" stroke-width="1.3"/>
+<text x="343.0" y="835.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">contacts</text>
+<text x="343.0" y="850.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">聯絡訊息</text>
+<path d="M406,803 a59.0,7 0 0 0 118,0 v58 a59.0,7 0 0 1 -118,0 z" fill="#ffffff" stroke="#1f8a8a" stroke-width="1.3"/>
+<ellipse cx="465.0" cy="803" rx="59.0" ry="7" fill="#ffffff" stroke="#1f8a8a" stroke-width="1.3"/>
+<text x="465.0" y="835.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">images</text>
+<text x="465.0" y="850.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">訓練照片 · 特徵</text>
+<path d="M528,803 a59.0,7 0 0 0 118,0 v58 a59.0,7 0 0 1 -118,0 z" fill="#ffffff" stroke="#1f8a8a" stroke-width="1.3"/>
+<ellipse cx="587.0" cy="803" rx="59.0" ry="7" fill="#ffffff" stroke="#1f8a8a" stroke-width="1.3"/>
+<text x="587.0" y="835.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">annotations</text>
+<text x="587.0" y="850.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">人工標註</text>
+<path d="M650,803 a59.0,7 0 0 0 118,0 v58 a59.0,7 0 0 1 -118,0 z" fill="#ffffff" stroke="#1f8a8a" stroke-width="1.3"/>
+<ellipse cx="709.0" cy="803" rx="59.0" ry="7" fill="#ffffff" stroke="#1f8a8a" stroke-width="1.3"/>
+<text x="709.0" y="835.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">subjects</text>
+<text x="709.0" y="850.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">匿名受測者</text>
+<path d="M772,803 a59.0,7 0 0 0 118,0 v58 a59.0,7 0 0 1 -118,0 z" fill="#ffffff" stroke="#1f8a8a" stroke-width="1.3"/>
+<ellipse cx="831.0" cy="803" rx="59.0" ry="7" fill="#ffffff" stroke="#1f8a8a" stroke-width="1.3"/>
+<text x="831.0" y="835.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">model_versions</text>
+<text x="831.0" y="850.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">訓練紀錄</text>
+<path d="M894,803 a59.0,7 0 0 0 118,0 v58 a59.0,7 0 0 1 -118,0 z" fill="#ffffff" stroke="#1f8a8a" stroke-width="1.3"/>
+<ellipse cx="953.0" cy="803" rx="59.0" ry="7" fill="#ffffff" stroke="#1f8a8a" stroke-width="1.3"/>
+<text x="953.0" y="827.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">GridFS</text>
+<text x="953.0" y="842.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">會員照 · 頭像</text>
+<text x="953.0" y="857.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">自願提供的訓練照</text>
+<rect x="1026" y="796" width="134" height="72" rx="8" fill="#ffffff" stroke="#1f8a8a" stroke-width="1.3"/>
+<text x="1093.0" y="822.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">models/ · data/</text>
+<text x="1093.0" y="837.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">校準檔 · 族群常模</text>
+<text x="1093.0" y="852.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">AI 模型 · 資料集照片</text>
+<rect x="1210" y="20" width="270" height="870" rx="8" fill="#f2f2f5" stroke="#6b6f80" stroke-dasharray="6 4"/>
+<text x="1224" y="45" font-size="15" font-weight="700" fill="#6b6f80">外部與離線</text>
+<text x="1224" y="63" font-size="11" fill="#5b6770">資料集 · 腳本 · 模型 · 部署</text>
+<rect x="1230" y="76" width="230" height="64" rx="8" fill="#ffffff" stroke="#6b6f80" stroke-width="1.3"/>
+<text x="1345.0" y="98.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">公開資料集</text>
+<text x="1345.0" y="113.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">FFHQ · FFHQ-Wrinkle</text>
+<text x="1345.0" y="128.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">ACNE04 · Kaggle</text>
+<rect x="1230" y="190" width="230" height="64" rx="8" fill="#ffffff" stroke="#6b6f80" stroke-width="1.3"/>
+<text x="1345.0" y="212.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">離線腳本 scripts/</text>
+<text x="1345.0" y="227.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">匯入 · 訓練 · 評估</text>
+<text x="1345.0" y="242.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">重算校準與族群常模</text>
+<rect x="1230" y="316" width="230" height="64" rx="8" fill="#ffffff" stroke="#6b6f80" stroke-width="1.3"/>
+<text x="1345.0" y="338.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">GitHub Release</text>
+<text x="1345.0" y="353.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">AI 模型檔</text>
+<text x="1345.0" y="368.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">（download_models.py 下載）</text>
+<rect x="1230" y="506" width="230" height="64" rx="8" fill="#ffffff" stroke="#6b6f80" stroke-width="1.3"/>
+<text x="1345.0" y="528.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">Ollama（本機）</text>
+<text x="1345.0" y="543.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">預設 qwen3.5:4b</text>
+<text x="1345.0" y="558.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">文字送至設定的 Ollama，不送原圖</text>
+<rect x="1230" y="796" width="230" height="72" rx="8" fill="#ffffff" stroke="#6b6f80" stroke-width="1.3"/>
+<text x="1345.0" y="822.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">部署（規劃中）</text>
+<text x="1345.0" y="837.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">Render + MongoDB Atlas</text>
+<text x="1345.0" y="852.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">展示以本機執行為主</text>
+<path d="M220,538.0 L240,538.0" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M420,538.0 L440,538.0" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M530.0,570 L530.0,606" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M440,638.0 L420,638.0" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M240,638.0 L220,638.0" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M826,538.0 L847,538.0" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M993,538.0 L1014,538.0" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M1087.0,570 L1087.0,606" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M1014,638.0 L993,638.0" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M600.0,190 L600.0,260" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M276.0,380 L276.0,415.0 L276.06,415.0 L276.06,450" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M924.0,380 L924.0,415.0 L924.004,415.0 L924.004,450" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M20,330.0 L8,330 L8,815 L20,815.0" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M330.0,690 L330.0,715.0 L329.952,715.0 L329.952,740" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M1345.0,140 L1345.0,190" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M1230,222.0 L1192,222 L1192,818 L1160,817.6" fill="none" stroke="#5b6770" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+<path d="M1230,364.0 L1200,364 L1200,846 L1160,846.4" fill="none" stroke="#5b6770" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+<path d="M1160,538.0 L1230,538.0" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<rect x="557.04" y="215.0" width="85.92" height="20" rx="4" fill="#ffffff"/>
+<text x="600.0" y="229.0" font-size="11" fill="#33404a" text-anchor="middle">fetch · JSON</text>
+<rect x="248.0" y="387.5" width="56" height="20" rx="4" fill="#ffffff"/>
+<text x="276.0" y="401.5" font-size="11" fill="#33404a" text-anchor="middle">呼叫分析</text>
+<rect x="896.0" y="387.5" width="56" height="20" rx="4" fill="#ffffff"/>
+<text x="924.0" y="401.5" font-size="11" fill="#33404a" text-anchor="middle">整理問題</text>
+<rect x="-33.64" y="562.5" width="83.28" height="20" rx="4" fill="#ffffff"/>
+<text x="8.0" y="576.5" font-size="11" fill="#33404a" text-anchor="middle">pymongo 讀寫</text>
+<rect x="276.26" y="692.5" width="107.47999999999999" height="20" rx="4" fill="#ffffff"/>
+<text x="330.0" y="706.5" font-size="11" fill="#33404a" text-anchor="middle">讀校準檔、AI 模型</text>
+<rect x="1176.68" y="528.0" width="36.64" height="20" rx="4" fill="#ffffff"/>
+<text x="1195.0" y="542.0" font-size="11" fill="#33404a" text-anchor="middle">HTTP</text>
+</svg>

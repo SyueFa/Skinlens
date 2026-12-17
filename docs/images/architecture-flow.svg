@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1220 1740" width="1220" height="1740" role="img" aria-label="拍照分析流程" font-family="'Noto Sans TC','PingFang TC','Microsoft JhengHei','Noto Sans CJK TC','WenQuanYi Zen Hei',sans-serif">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b6770"/></marker></defs>
+<rect x="0" width="1220" height="1740" fill="#ffffff"/>
+<rect x="20" y="20" width="400" height="1700" rx="8" fill="#e8f0fb" stroke="#3b6fb6"/>
+<text x="34" y="45" font-size="15" font-weight="700" fill="#3b6fb6">瀏覽器（前端）</text>
+<text x="34" y="63" font-size="11" fill="#5b6770">design/web-prototype/src</text>
+<rect x="440" y="20" width="500" height="1700" rx="8" fill="#e6f4ec" stroke="#2f8a57"/>
+<text x="454" y="45" font-size="15" font-weight="700" fill="#2f8a57">Flask 後端 + 影像分析引擎</text>
+<text x="454" y="63" font-size="11" fill="#5b6770">routes/api.py · services/analyzer.py · analysis/</text>
+<rect x="960" y="20" width="240" height="1700" rx="8" fill="#e3f3f3" stroke="#1f8a8a"/>
+<text x="974" y="45" font-size="15" font-weight="700" fill="#1f8a8a">MongoDB</text>
+<text x="974" y="63" font-size="11" fill="#5b6770">analyses · images · GridFS</text>
+<rect x="130" y="84" width="180" height="44" rx="22.0" fill="#e8f0fb" stroke="#3b6fb6" stroke-width="1.3"/>
+<text x="220.0" y="111.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">開始分析</text>
+<polygon points="220.0,154 320,194.0 220.0,234 120,194.0" fill="#ffffff" stroke="#5b6770" stroke-width="1.3"/>
+<text x="220.0" y="199.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">拍照還是上傳？</text>
+<rect x="36" y="270" width="220" height="60" rx="8" fill="#ffffff" stroke="#3b6fb6" stroke-width="1.3"/>
+<text x="146.0" y="290.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">對正</text>
+<text x="146.0" y="305.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">瀏覽器內 MediaPipe</text>
+<text x="146.0" y="320.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">無模型或等待逾時則依時間拍</text>
+<rect x="36" y="350" width="220" height="60" rx="8" fill="#ffffff" stroke="#3b6fb6" stroke-width="1.3"/>
+<text x="146.0" y="370.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">睜眼看鏡頭</text>
+<text x="146.0" y="385.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">曝光穩定後每 0.6 秒取樣</text>
+<text x="146.0" y="400.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">供後端眼白校色</text>
+<rect x="36" y="430" width="220" height="60" rx="8" fill="#ffffff" stroke="#3b6fb6" stroke-width="1.3"/>
+<text x="146.0" y="450.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">閉眼連拍 3 張正臉</text>
+<text x="146.0" y="465.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">嗶聲 + 語音提示</text>
+<text x="146.0" y="480.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">間隔 0.4 秒</text>
+<rect x="36" y="510" width="220" height="60" rx="8" fill="#ffffff" stroke="#3b6fb6" stroke-width="1.3"/>
+<text x="146.0" y="530.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">拍左右側臉</text>
+<text x="146.0" y="545.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">25° 為姿勢門檻，逾時仍拍</text>
+<text x="146.0" y="560.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">有拍則補充，預設不計分</text>
+<rect x="280" y="270" width="124" height="60" rx="8" fill="#ffffff" stroke="#3b6fb6" stroke-width="1.3"/>
+<text x="342.0" y="290.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">上傳照片</text>
+<text x="342.0" y="305.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">任何一張</text>
+<text x="342.0" y="320.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">正面臉部照片</text>
+<rect x="40" y="604" width="360" height="64" rx="8" fill="#ffffff" stroke="#3b6fb6" stroke-width="1.3"/>
+<text x="220.0" y="626.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">送出分析</text>
+<text x="220.0" y="641.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">照片 · 睜眼影格 · 連拍 · 側臉</text>
+<text x="220.0" y="656.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">年齡、性別、是否同意提供照片</text>
+<rect x="490" y="604" width="400" height="64" rx="8" fill="#ffffff" stroke="#2f8a57" stroke-width="1.3"/>
+<text x="690.0" y="634.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">POST /api/analyze</text>
+<text x="690.0" y="649.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">同一 IP 10 分鐘最多 30 次</text>
+<rect x="490" y="694" width="400" height="56" rx="8" fill="#ffffff" stroke="#5b6770" stroke-width="1.3"/>
+<text x="690.0" y="720.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">前處理</text>
+<text x="690.0" y="735.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">EXIF 轉正 · MediaPipe 478 點 · 依雙眼轉正、縮到寬 600px</text>
+<polygon points="690.0,776 790,814.0 690.0,852 590,814.0" fill="#ffffff" stroke="#5b6770" stroke-width="1.3"/>
+<text x="690.0" y="819.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">偵測到臉？</text>
+<rect x="806" y="786" width="124" height="56" rx="8" fill="#fbe9e7" stroke="#b5452f" stroke-width="1.3"/>
+<text x="868.0" y="812.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">回傳錯誤</text>
+<text x="868.0" y="827.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">網頁提示重拍</text>
+<rect x="490" y="878" width="400" height="56" rx="8" fill="#ffffff" stroke="#5b6770" stroke-width="1.3"/>
+<text x="690.0" y="904.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">校色 + 光照平整</text>
+<text x="690.0" y="919.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">眼白估光源（有睜眼影格就用影格）· 除掉大範圍明暗</text>
+<rect x="490" y="958" width="400" height="56" rx="8" fill="#ffffff" stroke="#5b6770" stroke-width="1.3"/>
+<text x="690.0" y="984.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">皮膚遮罩 · 10 分區 · 品質檢查</text>
+<text x="690.0" y="999.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">模糊、光線不均、反光、臉沒正對 → 加上重拍提醒</text>
+<rect x="490" y="1038" width="400" height="56" rx="8" fill="#ffffff" stroke="#5b6770" stroke-width="1.3"/>
+<text x="690.0" y="1064.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">6 項指標計算</text>
+<text x="690.0" y="1079.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">斑點 · 皺紋 · 紋理 · 毛孔 · 棕色斑 · 紅色區</text>
+<rect x="490" y="1118" width="400" height="56" rx="8" fill="#ffffff" stroke="#5b6770" stroke-width="1.3"/>
+<text x="690.0" y="1144.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">連拍合併 + 側臉補充</text>
+<text x="690.0" y="1159.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">每張各算、取中位數，太模糊的不計分 · 魚尾紋、外側臉頰</text>
+<rect x="490" y="1198" width="400" height="56" rx="8" fill="#ffffff" stroke="#5b6770" stroke-width="1.3"/>
+<text x="690.0" y="1224.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">族群常模 + 報告與建議</text>
+<text x="690.0" y="1239.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">和同年齡、同性別比 · 優先改善 3 項 · 保養建議</text>
+<polygon points="690.0,1280 810,1320.0 690.0,1360 570,1320.0" fill="#ffffff" stroke="#5b6770" stroke-width="1.3"/>
+<text x="690.0" y="1325.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">勾選同意提供照片？</text>
+<path d="M978,1287 a102.0,7 0 0 0 204,0 v66 a102.0,7 0 0 1 -204,0 z" fill="#ffffff" stroke="#1f8a8a" stroke-width="1.3"/>
+<ellipse cx="1080.0" cy="1287" rx="102.0" ry="7" fill="#ffffff" stroke="#1f8a8a" stroke-width="1.3"/>
+<text x="1080.0" y="1315.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">匿名 analyses + images</text>
+<text x="1080.0" y="1330.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">訓練原圖／處理圖 → GridFS</text>
+<text x="1080.0" y="1345.5" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">本機測試可改存資料夾</text>
+<rect x="490" y="1388" width="400" height="60" rx="8" fill="#ffffff" stroke="#2f8a57" stroke-width="1.3"/>
+<text x="690.0" y="1416.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">回傳報告</text>
+<text x="690.0" y="1431.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">不自動存入會員紀錄；會員另附簽章（1 小時內可儲存）</text>
+<rect x="40" y="1388" width="360" height="60" rx="8" fill="#ffffff" stroke="#3b6fb6" stroke-width="1.3"/>
+<text x="220.0" y="1416.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">顯示報告</text>
+<text x="220.0" y="1431.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">分數 · 問題位置 · 建議 · 拍攝品質提醒</text>
+<rect x="232" y="1474" width="168" height="56" rx="8" fill="#ffffff" stroke="#3b6fb6" stroke-width="1.3"/>
+<text x="316.0" y="1500.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">AI 小幫手自動總結</text>
+<text x="316.0" y="1515.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">POST /api/agent/summary</text>
+<polygon points="158.0,1556 278,1598.0 158.0,1640 38,1598.0" fill="#ffffff" stroke="#5b6770" stroke-width="1.3"/>
+<text x="158.0" y="1595.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">會員按</text>
+<text x="158.0" y="1612.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">「存到我的紀錄」？</text>
+<rect x="490" y="1566" width="400" height="64" rx="8" fill="#ffffff" stroke="#2f8a57" stroke-width="1.3"/>
+<text x="690.0" y="1596.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">POST /api/history</text>
+<text x="690.0" y="1611.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">驗證簽章 · 同一會員 · 照片雜湊相同才寫入</text>
+<path d="M990,1573 a90.0,7 0 0 0 180,0 v50 a90.0,7 0 0 1 -180,0 z" fill="#ffffff" stroke="#1f8a8a" stroke-width="1.3"/>
+<ellipse cx="1080.0" cy="1573" rx="90.0" ry="7" fill="#ffffff" stroke="#1f8a8a" stroke-width="1.3"/>
+<text x="1080.0" y="1601.0" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">analyses + GridFS</text>
+<text x="1080.0" y="1616.0" font-size="11" font-weight="400" fill="#5b6770" text-anchor="middle">分析結果 · 原圖 · 縮圖</text>
+<rect x="40" y="1664" width="160" height="40" rx="20.0" fill="#e8f0fb" stroke="#3b6fb6" stroke-width="1.3"/>
+<text x="120.0" y="1689.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">結束（不存紀錄）</text>
+<rect x="230" y="1664" width="180" height="40" rx="20.0" fill="#e8f0fb" stroke="#3b6fb6" stroke-width="1.3"/>
+<text x="320.0" y="1689.5" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">加入我的紀錄</text>
+<path d="M220.0,128 L220.0,154" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M146.0,330 L146.0,350" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M146.0,410 L146.0,430" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M146.0,490 L146.0,510" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M220.0,234 L220,252 L146,252 L146.0,270" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M320,194.0 L342,194 L342.0,270" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M146.0,570 L146.0,587.0 L145.98399999999998,587.0 L145.98399999999998,604" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M342.0,330 L342.0,467.0 L342.004,467.0 L342.004,604" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M400,636.0 L490,636.0" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M690.0,668 L690.0,694" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M690.0,750 L690.0,776" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M790,814.0 L806,814.0" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M690.0,852 L690.0,878" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M690.0,934 L690.0,958" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M690.0,1014 L690.0,1038" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M690.0,1094 L690.0,1118" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M690.0,1174 L690.0,1198" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M690.0,1254 L690.0,1280" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M810,1320.0 L978,1320.0" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M690.0,1360 L690.0,1388" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M1080.0,1360 L1080,1418 L890,1418.0" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M490,1418.0 L400,1418.0" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M316.12,1448 L316.12,1461.0 L316.0,1461.0 L316.0,1474" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M158.07999999999998,1448 L158.07999999999998,1502.0 L158.0,1502.0 L158.0,1556" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M278,1598.0 L490,1598.0" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M890,1598.0 L990,1598.0" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M158.0,1640 L158,1652 L120,1652 L120.0,1664" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<path d="M690.0,1630 L690,1684 L410,1684.0" fill="none" stroke="#5b6770" stroke-width="1.3" marker-end="url(#arr)"/>
+<rect x="166.0" y="242.0" width="34" height="20" rx="4" fill="#ffffff"/>
+<text x="183.0" y="256.0" font-size="11" fill="#33404a" text-anchor="middle">拍照</text>
+<rect x="325.0" y="222.0" width="34" height="20" rx="4" fill="#ffffff"/>
+<text x="342.0" y="236.0" font-size="11" fill="#33404a" text-anchor="middle">上傳</text>
+<rect x="786.5" y="804.0" width="23" height="20" rx="4" fill="#ffffff"/>
+<text x="798.0" y="818.0" font-size="11" fill="#33404a" text-anchor="middle">否</text>
+<rect x="678.5" y="855.0" width="23" height="20" rx="4" fill="#ffffff"/>
+<text x="690.0" y="869.0" font-size="11" fill="#33404a" text-anchor="middle">是</text>
+<rect x="882.5" y="1310.0" width="23" height="20" rx="4" fill="#ffffff"/>
+<text x="894.0" y="1324.0" font-size="11" fill="#33404a" text-anchor="middle">是</text>
+<rect x="678.5" y="1364.0" width="23" height="20" rx="4" fill="#ffffff"/>
+<text x="690.0" y="1378.0" font-size="11" fill="#33404a" text-anchor="middle">否</text>
+<rect x="372.5" y="1588.0" width="23" height="20" rx="4" fill="#ffffff"/>
+<text x="384.0" y="1602.0" font-size="11" fill="#33404a" text-anchor="middle">是</text>
+<rect x="127.5" y="1642.0" width="23" height="20" rx="4" fill="#ffffff"/>
+<text x="139.0" y="1656.0" font-size="11" fill="#33404a" text-anchor="middle">否</text>
+<rect x="533.0" y="1674.0" width="34" height="20" rx="4" fill="#ffffff"/>
+<text x="550.0" y="1688.0" font-size="11" fill="#33404a" text-anchor="middle">成功</text>
+</svg>
