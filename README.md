@@ -86,7 +86,7 @@ Windows、macOS (Apple 晶片，macOS 14 以上)、Linux 都可以在自己的�
 | 網站使用者的照片：會員紀錄的原圖與縮圖、頭像、網站上「同意提供」的訓練照片 | 資料庫的 GridFS (`files.files`、`files.chunks`，`skinlens/storage.py`) | 在線上：換電腦、部署到雲端都看得到 |
 | 匯入的公開資料集訓練照片 (FFHQ-Wrinkle、Kaggle 等，約 1.4 GB) | 本機 `data/uploads`、`data/processed`，資料庫只存路徑 | 留在本機 (放不進 Atlas 免費方案的 512 MB)，只有訓練、評估腳本會用到 |
 
-- Atlas 免費方案 512 MB：目前資料約 5 MB；每筆會員紀錄的原圖約 1~3 MB，大約可以存 200~300 筆
+- Atlas 免費方案 512 MB：目前資料約 5 MB；每筆會員紀錄的原圖約 1–3 MB，大約可以存 200–300 筆
 - 本機的資料庫要搬到 Atlas：`.env` 改好 `MONGO_URI` 後執行 `uv run python scripts/migrate_to_atlas.py` (只列出兩邊的資料)，確認後加 `--copy` 複製 (線上同名資料庫要是空的)
 - 舊版存在本機 `data/history`、`data/avatars` 的照片，執行 `uv run python scripts/migrate_photos_to_db.py` 搬進資料庫 (先加 `--dry-run` 看會搬什麼；本機檔案預設保留當備份，確認網站正常後可以加 `--delete-local` 刪掉)
 - 自動測試一律用本機的 `skinlens_test` 資料庫，不會在 Atlas 建立或清空資料 (`tests/conftest.py`)；要用別的測試資料庫可以設 `TEST_MONGO_URI`
@@ -222,7 +222,7 @@ docs/                          規則.md (前後端規則)、架構圖 architect
 | `users` | 會員 | email (唯一)、name、password_hash、role (user/admin)、profile |
 | `analyses` | 每次分析結果 (會員歷史、同齡百分位) | user_id、age、lighting、overall_score、results、report、photo_id、thumb_id (GridFS) |
 | `images` | 訓練用照片 | sha256 (唯一)、raw_path / processed_path (公開資料集，本機) 或 raw_id / processed_id (網站同意提供，GridFS)、features、split、source |
-| `annotations` | 人工標註 = 訓練答案 | image_id、indicator、annotator、severity (0~4)、score (0~100) |
+| `annotations` | 人工標註 = 訓練答案 | image_id、indicator、annotator、severity (0–4)、score (0–100) |
 | `subjects` | 匿名受測者 | code、age、gender、skin_type |
 | `model_versions` | 訓練紀錄 | name、deployed、metrics、n_samples |
 | `files.files`、`files.chunks` | 網站使用者的照片 (GridFS)，`metadata.kind`：photo、thumb、avatar、raw、processed | metadata.kind、metadata.owner (會員 _id) |
