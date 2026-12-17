@@ -46,26 +46,24 @@
 | 影像分析 | OpenCV、MediaPipe Face Landmarker (478 點)、scikit-image |
 | 機器學習 | PyTorch U-Net (皺紋分割、痘痘偵測，網站用 ONNX Runtime 在 CPU 推論)、scikit-learn Gradient Boosting (校正模型，目前沒有指標使用) |
 
-### 系統架構
+系統架構圖與流程圖：[docs/architecture.drawio](docs/architecture.drawio) (用 draw.io 打開，共三頁)。
+圖由 `docs/gen_diagrams.py` 產生，要改圖請改這支程式再執行 `uv run python docs/gen_diagrams.py docs/architecture.drawio docs/images`。
 
-![系統架構圖：使用者端、Flask 後端、影像分析引擎、AI 小幫手、資料層，以及外部的資料集、腳本、GitHub Release 與 Ollama](docs/images/architecture-arch.svg)
+![系統架構圖](docs/images/architecture-arch.svg)
 
 <details>
-<summary><b>拍照分析流程</b> (從拍照或上傳到存進我的紀錄)</summary>
+<summary>拍照分析流程</summary>
 
 ![拍照分析流程](docs/images/architecture-flow.svg)
 
 </details>
 
 <details>
-<summary><b>AI 小幫手流程</b> (急症檢查、整理資料、呼叫模型、回答檢查)</summary>
+<summary>AI 小幫手流程</summary>
 
 ![AI 小幫手流程](docs/images/architecture-agent.svg)
 
 </details>
-
-三張圖都由 [docs/gen_diagrams.py](docs/gen_diagrams.py) 從同一份定義產生：[docs/architecture.drawio](docs/architecture.drawio) (三頁，用 [draw.io](https://app.diagrams.net) 打開) 和上面的 SVG。
-要改圖時改這支程式，再執行 `uv run python docs/gen_diagrams.py docs/architecture.drawio docs/images`；不要只改 `.drawio`，下次產生會被蓋掉。
 
 ## 快速開始
 
