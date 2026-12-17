@@ -525,6 +525,8 @@ def analyze(data: bytes, lighting="standard", age=None, gender=None, skin_type=N
     frames：網頁拍照流程的睜眼影格，用來校色閉眼照片。sides：左、右轉的側臉照片 (補充分析)。
     capture：拍照流程記錄的拍攝方式 (真正拍照 / 影片畫面) 與解析度，存進照片品質資訊。
     bursts：同一次連拍的其他正臉照片 (data 是第一張)。有給就每張各自分析、取中位數 (combine_burst)。"""
+    # 存到我的紀錄時前端送回的是 file 那張 (連拍第一張)；代表照片可能是別張，簽章要對這張算雜湊
+    save_sha = hashlib.sha256(data).hexdigest()
     if bursts:
         fpps = preprocess_frames(frames) if frames else None
         all_shots = [data, *bursts]
@@ -573,7 +575,7 @@ def analyze(data: bytes, lighting="standard", age=None, gender=None, skin_type=N
     report["saved_to_history"] = False
     report["can_save"] = bool(user)           # 會員才能存到我的紀錄；要按「存到我的紀錄」才會存 (含原圖)
     if user:
-        report["save_token"] = _signer.dumps({"uid": str(user["_id"]), "sha": hashlib.sha256(data).hexdigest(),
+        report["save_token"] = _signer.dumps({"uid": str(user["_id"]), "sha": save_sha,
                                               "at": now().isoformat(), "doc": doc})
     return report
 

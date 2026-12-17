@@ -178,3 +178,25 @@ def test_save_rules():
     assert r["deleted"] == 1 and r["user"]["avatar"] is None
     assert storage.get(p2) is None and storage.get(av) is None                            # 照片、頭像都從資料庫刪掉
     assert c.get("/api/history").get_json() == [] and c.get("/api/auth/avatar").status_code == 404
+
+
+def test_save_burst_representative_not_first(monkeypatch):
+    """拍照流程連拍：代表照片不是第一張時，前端送回的第一張 (file) 也要存得進去；送連拍的別張不行。"""
+    from skinlens.services import analyzer
+    from faces import face_photos
+    monkeypatch.setattr(analyzer, "BURST_MIN_BLUR", 0)       # 測試照片很糊，關掉清晰度門檻
+
+    def jpg(path, q):
+        b = io.BytesIO()
+        Image.open(path).convert("RGB").save(b, "JPEG", quality=q)
+        return b.getvalue()
+
+    a, b = face_photos()
+    first, bursts = jpg(a, 92), [jpg(b, 92), jpg(b, 90)]   # 後兩張分數接近 → 代表照片是第 2 或第 3 張
+    c, _, _ = _client()
+    d = c.post("/api/analyze", data={"file": (io.BytesIO(first), "s.jpg"), "source": "camera",
+                                     "bursts": [(io.BytesIO(x), f"b{i}.jpg") for i, x in enumerate(bursts)]}).get_json()
+    assert d["quality"]["burst"]["representative"] != 1
+    save = lambda data: c.post("/api/history", data={"token": d["save_token"], "file": (io.BytesIO(data), "s.jpg")})
+    assert save(bursts[0]).status_code == 400                # 送連拍的其他張不行
+    assert save(first).status_code == 201                    # 送第一張 (前端保留的那張) 存得進去
