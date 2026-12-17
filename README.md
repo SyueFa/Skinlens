@@ -1,6 +1,10 @@
 # Skinlens鏡面
 
-![SkinLens](design/brand/skinlens-cover.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="design/brand/skinlens-cover-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="design/brand/skinlens-cover.svg" />
+  <img src="design/brand/skinlens-cover.svg" alt="SkinLens" width="100%" />
+</picture>
 
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/) [![Flask 3](https://img.shields.io/badge/Backend-Flask%203-000000?logo=flask&logoColor=white)](https://flask.palletsprojects.com/) [![MongoDB](https://img.shields.io/badge/Database-MongoDB-47A248?logo=mongodb&logoColor=white)](https://www.mongodb.com/) [![Model U-Net (ONNX)](https://img.shields.io/badge/Model-U--Net%20%28ONNX%29-8A2BE2?logo=onnx&logoColor=white)](#皺紋分割-u-net) [![AI Agent Ollama qwen3.5:4b](https://img.shields.io/badge/AI%20Agent-qwen3.5%3A4b-555555?logo=ollama&logoColor=white)](https://ollama.com/) [![Platform Windows | macOS | Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4)](#快速開始) [![License MIT](https://img.shields.io/badge/License-MIT-3DA639)](LICENSE) [![Data CC BY-NC-SA 4.0](https://img.shields.io/badge/Data-CC%20BY--NC--SA%204.0-EF9421)](LICENSE-DATA.md)
 
